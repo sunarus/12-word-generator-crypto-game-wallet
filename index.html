@@ -55,4 +55,4 @@ $("geneth").onclick=()=>{lastEth=ethWallet();$("saveeth").style.display="block";
 $("saveeth").onclick=()=>{if(!lastEth)return;ethSaved.unshift({addr:lastEth.addr,priv:lastEth.priv,date:new Date().toLocaleString("id-ID")});ethSaved=ethSaved.slice(0,10);try{localStorage.setItem("game12eth",JSON.stringify(ethSaved))}catch(e){}renderEthSaved();$("ethout").innerHTML+=" <b>Tersimpan ✓</b>"};
 renderEthSaved();
 renderSaved();
-</script><p style="text-align:center;font-family:system-ui"><a href="https://saweria.co/zeronom" target="_blank" style="color:#2563eb">☕ Dukung zeronom via Saweria</a></p></body></html>
+</script><p style="text-align:center;font-family:system-ui"><a href="https://saweria.co/zeronom" target="_blank" style="color:#2563eb">☕ Dukung zeronom via Saweria</a><br><small style="color:#475569">Tip crypto (ETH/USDT): 0xbb7ae3f19aafe374eecedec0d65611d445921826</small></p></body></html>
