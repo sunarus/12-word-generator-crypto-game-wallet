@@ -1,4 +1,4 @@
-# 12 Word Generator Crypto Game Wallet
+# 12 Word & Private Generator Crypto Game Wallet
 
 Game hafalan 12 kata + generator Ethereum private key wallet, satu file HTML mandiri.
 
