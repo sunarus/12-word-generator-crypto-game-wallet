@@ -540,6 +540,96 @@ function musicStop() {
 }
 ["pointerdown", "keydown", "touchstart"].forEach(ev =>
   document.addEventListener(ev, () => musicStart(), { passive: true }));
+
+// --- Tiered win celebration: BIG WIN >=15x bet, MEGA WIN >=35x, MAX WIN >=500x ---
+// Pure presentation: never changes balance or result. Click/tap skips.
+function winTier(amount, bet) {
+  if (!bet || amount < bet * 15) return 0;
+  if (amount >= bet * 500) return 3;
+  if (amount >= bet * 35) return 2;
+  return 1;
+}
+const WIN_CSS = `
+.win-celebrate{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,5,0,.45);cursor:pointer;overflow:hidden}
+.win-celebrate .wc-title{font-weight:900;letter-spacing:2px;text-align:center;color:#ffd700;text-shadow:0 0 18px rgba(255,180,0,.9),0 4px 0 #b96a00,0 8px 24px rgba(0,0,0,.6);animation:wcGrow .55s cubic-bezier(.2,1.6,.4,1) both}
+.win-celebrate.tier1 .wc-title{font-size:clamp(44px,11vw,84px)}
+.win-celebrate.tier2 .wc-title{font-size:clamp(54px,13vw,104px);color:#ffe97a;text-shadow:0 0 30px rgba(255,200,0,1),0 0 60px rgba(255,140,0,.8),0 5px 0 #b96a00}
+.win-celebrate.tier3 .wc-title{font-size:clamp(60px,15vw,124px);background:linear-gradient(180deg,#fff6c9,#ffd700 45%,#ff9d00);-webkit-background-clip:text;background-clip:text;color:transparent;animation:wcGrow .55s cubic-bezier(.2,1.6,.4,1) both,wcPulse .7s .55s ease-in-out infinite alternate}
+.win-celebrate .wc-amount{margin-top:10px;font-size:clamp(26px,6vw,44px);font-weight:900;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+.win-celebrate .wc-hint{margin-top:14px;font-size:13px;color:rgba(255,255,255,.75)}
+.wc-coin{position:absolute;top:-40px;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffd700 55%,#c98a00);box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;color:#8a5a00;animation:wcFall linear forwards}
+.wc-confetti{position:absolute;top:-16px;width:9px;height:15px;animation:wcFall linear forwards}
+@keyframes wcGrow{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes wcPulse{from{transform:scale(1)}to{transform:scale(1.07)}}
+@keyframes wcFall{to{transform:translateY(112vh) rotate(560deg)}}
+`;
+let winCssDone = false;
+function winFanfare(tier) {
+  if (!soundOn) return;
+  tone(98, .45, "sine", .16, 0, 40);
+  const notes = tier >= 3 ? [523,659,784,1046,1318,1568,2093] : tier === 2 ? [523,659,784,1046,1318,1568] : [523,659,784,1046];
+  notes.forEach((f, i) => tone(f, .36, "triangle", .09, i * .13));
+  [1046,1318,1568].forEach(f => tone(f, .6, "sine", .06, notes.length * .13));
+  if (tier >= 2) [1568,2093,2637].forEach(f => tone(f, .7, "sine", .05, notes.length * .13 + .35));
+}
+async function winCelebration(amount, bet) {
+  const tier = winTier(amount, bet);
+  if (!tier) return;
+  const label = tier === 3 ? "MAX WIN" : tier === 2 ? "MEGA WIN" : "BIG WIN";
+  if (!winCssDone) { const st = document.createElement("style"); st.textContent = WIN_CSS; document.head.appendChild(st); winCssDone = true; }
+  const ov = document.createElement("div");
+  ov.className = "win-celebrate tier" + tier;
+  ov.innerHTML = '<div class="wc-title">' + label + '</div><div class="wc-amount">0 ZRO</div><div class="wc-hint">tap to continue</div>';
+  document.body.appendChild(ov);
+  const amtEl = ov.querySelector(".wc-amount");
+  const dur = reducedMotion ? 700 : tier === 3 ? 4200 : tier === 2 ? 3400 : 2600;
+  let musicWasOn = false;
+  if (tier === 3 && musicStarted) { musicWasOn = true; musicStop(); }
+  winFanfare(tier);
+  if (tier >= 2 && !reducedMotion) { try { lightningStorm(); } catch (e) {} }
+  if (tier === 3 && !reducedMotion) setTimeout(() => { try { lightningStorm(); } catch (e) {} }, 900);
+  if (!reducedMotion) {
+    const coins = tier === 3 ? 90 : tier === 2 ? 55 : 34;
+    for (let i = 0; i < coins; i++) {
+      const c = document.createElement("div");
+      c.className = "wc-coin"; c.textContent = "Z";
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.animationDuration = (1.6 + Math.random() * 1.8) + "s";
+      c.style.animationDelay = (Math.random() * (dur / 1000 - 1.2)) + "s";
+      ov.appendChild(c);
+    }
+    if (tier >= 2) {
+      const colors = ["#ffd700","#ff5d8f","#4dd0ff","#7CFC00","#ff8c42","#c77dff"];
+      for (let i = 0; i < 70; i++) {
+        const c = document.createElement("div");
+        c.className = "wc-confetti";
+        c.style.left = Math.random() * 100 + "vw";
+        c.style.background = colors[i % colors.length];
+        c.style.animationDuration = (1.8 + Math.random() * 1.8) + "s";
+        c.style.animationDelay = (Math.random() * (dur / 1000 - 1.2)) + "s";
+        ov.appendChild(c);
+      }
+    }
+  }
+  await new Promise(resolve => {
+    const t0 = Date.now();
+    let done = false;
+    const finish = () => {
+      if (done) return; done = true;
+      amtEl.textContent = fmt(amount) + " ZRO";
+      ov.remove();
+      if (musicWasOn) musicStart();
+      resolve();
+    };
+    ov.addEventListener("pointerdown", finish);
+    const iv = setInterval(() => {
+      const p = Math.min(1, (Date.now() - t0) / (dur * 0.75));
+      amtEl.textContent = fmt(amount * p) + " ZRO";
+      if (p >= 1) clearInterval(iv);
+    }, 40);
+    setTimeout(() => { clearInterval(iv); finish(); }, dur);
+  });
+}
 // --- Scatter lightning: bolt strikes the TOP of the scatter symbol ---
 const reducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 function boltLayer() {
@@ -767,9 +857,7 @@ async function runFreeSpins() {
   musicFast = false;
   banner("");
   msg("Total free spins win: " + fmt(fsTotal) + " ZRO!");
-  if (fsTotal >= BETS[betIdx] * 50) { $("win").classList.add("bigwin"); sBigWin(); }
-  await sleep(900);
-  $("win").classList.remove("bigwin");
+  await winCelebration(fsTotal, BETS[betIdx]);
 }
 
 async function spinOnce() {
@@ -782,6 +870,7 @@ async function spinOnce() {
   balance -= bet; updatePanel(0); msg("");
   const res = await playSpin(false);
   balance += res.win; updatePanel(res.win);
+  await winCelebration(res.win, BETS[betIdx]);
   if (res.win > 0) msg("You won " + fmt(res.win) + " ZRO!");
   if (res.scatters >= 3) {
     freeSpins = 10;
