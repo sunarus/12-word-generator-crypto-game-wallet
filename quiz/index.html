@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zeronom Crypto Quiz</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #fff; min-height: 100vh;
+    background: radial-gradient(1100px 650px at 50% -10%, #3b1d6e 0%, #1b1035 55%, #0d0820 100%);
+    display: flex; justify-content: center; padding: 18px 12px 26px;
+  }
+  .wrap { width: 100%; max-width: 560px; }
+  h1 {
+    text-align: center; font-size: clamp(28px, 7vw, 42px); letter-spacing: 1px; line-height: 1.12;
+    background: linear-gradient(180deg, #ffe98a, #ffb52e 55%, #ff7b1c);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,.55));
+  }
+  .sub { text-align: center; color: #cdbcf5; font-size: 14px; margin: 7px 0 16px; line-height: 1.55; }
+  .panel {
+    display: flex; gap: 8px; margin-bottom: 12px;
+  }
+  .stat {
+    flex: 1; text-align: center; background: rgba(20,10,48,.72); border: 1.5px solid rgba(255,200,80,.4);
+    border-radius: 14px; padding: 8px 4px 7px; box-shadow: inset 0 2px 0 rgba(255,255,255,.08);
+  }
+  .stat .lab { font-size: 10.5px; letter-spacing: 1.4px; color: #cdbcf5; font-weight: 700; }
+  .stat .val { font-size: 21px; font-weight: 900; color: #ffe98a; line-height: 1.25; }
+  .card {
+    background: rgba(30,20,64,.88); border: 2px solid rgba(255,200,80,.45); border-radius: 18px;
+    padding: 20px 18px; box-shadow: 0 12px 30px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.1);
+  }
+  .howto { font-size: 14.5px; color: #e6defc; line-height: 1.65; text-align: center; }
+  .howto b { color: #ffe98a; }
+  .best { text-align: center; margin-top: 14px; font-size: 14px; color: #cdbcf5; }
+  .best b { color: #ffe98a; font-size: 17px; }
+  .big-btn {
+    display: block; width: 100%; border: none; cursor: pointer; border-radius: 999px; padding: 16px;
+    font-size: 18px; font-weight: 900; letter-spacing: 1px; color: #4a2400; margin-top: 18px;
+    background: linear-gradient(180deg, #ffe98a, #ffb52e 55%, #ff8a1c);
+    box-shadow: 0 4px 0 #b95a00, 0 10px 24px rgba(0,0,0,.45);
+  }
+  .big-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #b95a00; }
+  .timer-wrap {
+    height: 12px; border-radius: 999px; background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.2); overflow: hidden; margin-bottom: 14px;
+  }
+  .timer-bar {
+    height: 100%; width: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #ffb52e, #ffe98a);
+    transition: width .1s linear;
+  }
+  .timer-bar.low { background: linear-gradient(90deg, #ff3b3b, #ff8a1c); }
+  .qtext { font-size: clamp(18px, 5vw, 22px); font-weight: 800; line-height: 1.4; margin-bottom: 16px; }
+  .opt {
+    display: block; width: 100%; text-align: left; cursor: pointer; margin-bottom: 10px;
+    background: rgba(255,255,255,.07); color: #fff; border: 1.5px solid rgba(255,255,255,.28);
+    border-radius: 14px; padding: 13px 15px; font-size: 15.5px; font-weight: 600; line-height: 1.4;
+    transition: background .12s ease, border-color .12s ease, transform .12s ease;
+  }
+  .opt:hover:not(:disabled) { background: rgba(255,200,80,.16); border-color: rgba(255,200,80,.8); }
+  .opt:active:not(:disabled) { transform: scale(.99); }
+  .opt:disabled { cursor: default; opacity: .92; }
+  .opt.right { background: rgba(34,197,94,.3); border-color: #22c55e; }
+  .opt.wrong { background: rgba(239,68,68,.3); border-color: #ef4444; }
+  .feedback {
+    display: none; margin-top: 6px; border-radius: 14px; padding: 13px 15px; font-size: 14.5px; line-height: 1.55;
+  }
+  .feedback.show { display: block; }
+  .feedback.good { background: rgba(34,197,94,.16); border: 1.5px solid rgba(34,197,94,.6); }
+  .feedback.bad { background: rgba(239,68,68,.14); border: 1.5px solid rgba(239,68,68,.55); }
+  .feedback .head { font-weight: 900; font-size: 16px; margin-bottom: 3px; }
+  .feedback .pts { color: #ffe98a; font-weight: 800; }
+  .controls { display: flex; gap: 8px; margin-top: 14px; }
+  .ctl {
+    flex: 1; border: none; cursor: pointer; border-radius: 999px; padding: 12px 6px;
+    font-size: 14px; font-weight: 900; letter-spacing: .6px; color: #fff;
+    background: linear-gradient(180deg, #5b2ee5, #3a1a9e);
+    box-shadow: 0 3px 0 #24105f, 0 8px 18px rgba(0,0,0,.4);
+  }
+  .ctl:active { transform: translateY(2px); box-shadow: 0 1px 0 #24105f; }
+  .ctl.donate {
+    color: #4a2400; background: linear-gradient(180deg, #ffe98a, #ffb52e 55%, #ff8a1c);
+    box-shadow: 0 3px 0 #b95a00, 0 8px 18px rgba(0,0,0,.4);
+  }
+  .ctl.icon { flex: 0 0 54px; font-size: 17px; }
+  .end-score { text-align: center; font-size: clamp(38px, 10vw, 54px); font-weight: 900; color: #ffe98a; line-height: 1.1; }
+  .end-grade { text-align: center; font-size: 17px; font-weight: 800; margin-top: 6px; }
+  .end-rows { margin-top: 16px; font-size: 15px; color: #e6defc; }
+  .end-rows div { display: flex; justify-content: space-between; padding: 8px 4px; border-bottom: 1px solid rgba(255,255,255,.12); }
+  .end-rows b { color: #ffe98a; }
+  .newbest {
+    display: none; text-align: center; margin-top: 12px; font-weight: 900; color: #4a2400;
+    background: linear-gradient(180deg, #ffe98a, #ffb52e); border-radius: 999px; padding: 8px 14px;
+  }
+  .newbest.show { display: block; }
+  .nav { text-align: center; margin-top: 20px; }
+  .menu-pill {
+    display: inline-block; text-decoration: none; font-weight: 900; font-size: 14px; letter-spacing: .8px;
+    color: #ffe98a; background: rgba(0,0,0,.4); border: 1.5px solid rgba(255,200,80,.8);
+    padding: 9px 22px; border-radius: 999px;
+  }
+  .others { margin-top: 12px; font-size: 13px; color: #8f7fc4; line-height: 1.9; }
+  .others a { color: #cdbcf5; text-decoration: none; }
+  .others a:hover { color: #ffe98a; text-decoration: underline; }
+  .foot { text-align: center; color: #8f7fc4; font-size: 12px; margin-top: 16px; line-height: 1.6; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(5,2,18,.85); display: none;
+    align-items: center; justify-content: center; padding: 16px; z-index: 50;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: #1e1440; border: 2px solid rgba(255,200,80,.5); border-radius: 16px;
+    max-width: 440px; width: 100%; padding: 18px; max-height: 88vh; overflow: auto;
+  }
+  .modal h2 { text-align: center; color: #ffe98a; margin-bottom: 10px; font-size: 20px; }
+  .modal p { font-size: 13px; color: #d8cdf7; line-height: 1.6; text-align: center; }
+  .saweria-link {
+    display: block; text-align: center; text-decoration: none; margin-top: 14px; padding: 13px;
+    border-radius: 999px; font-weight: 900; font-size: 15px; color: #fff;
+    background: linear-gradient(180deg, #12c2b8, #078080); box-shadow: 0 4px 0 #045c5c;
+  }
+  .saweria-link:active { transform: translateY(2px); box-shadow: 0 2px 0 #045c5c; }
+  .wallet-label { text-align: center; font-size: 11px; letter-spacing: 1.4px; font-weight: 700; opacity: .85; margin: 18px 0 8px; }
+  .wallet-addr {
+    font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; text-align: center;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.18); border-radius: 10px;
+    padding: 10px; font-size: 13px; line-height: 1.5;
+  }
+  .modal-btn {
+    width: 100%; margin-top: 12px; padding: 11px; border: none; border-radius: 999px;
+    font-weight: 900; cursor: pointer; font-size: 15px;
+    background: linear-gradient(180deg, #ffe98a, #ffb52e); color: #4a2400;
+  }
+  .modal-btn.copy { background: rgba(255,255,255,.1); color: #fff; border: 1.5px solid rgba(255,255,255,.45); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧠 ZERONOM<br>CRYPTO QUIZ</h1>
+  <div class="sub">How well do you know crypto?<br>10 questions, 20 seconds each. Fast answers earn bonus points!</div>
+
+  <div class="panel">
+    <div class="stat"><div class="lab">SCORE</div><div class="val" id="stScore">0</div></div>
+    <div class="stat"><div class="lab">QUESTION</div><div class="val" id="stQ">–/10</div></div>
+    <div class="stat"><div class="lab">STREAK</div><div class="val" id="stStreak">0 🔥</div></div>
+  </div>
+
+  <!-- START SCREEN -->
+  <div class="card" id="startScreen">
+    <div class="howto">
+      Answer <b>10 crypto questions</b> before the timer runs out.<br>
+      Correct answer = <b>100 points</b> + up to <b>50 time bonus</b>.<br>
+      Keep a streak alive for extra <b>streak bonus</b> points!<br>
+      Every answer comes with a quick explanation, so you learn as you play.
+    </div>
+    <div class="best" id="bestLine">Best score: <b id="bestScore">0</b></div>
+    <button class="big-btn" id="startBtn">▶ START QUIZ</button>
+  </div>
+
+  <!-- QUIZ SCREEN -->
+  <div class="card hidden" id="quizScreen">
+    <div class="timer-wrap"><div class="timer-bar" id="timerBar"></div></div>
+    <div class="qtext" id="qText"></div>
+    <div id="opts"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="big-btn hidden" id="nextBtn">NEXT ➜</button>
+  </div>
+
+  <!-- END SCREEN -->
+  <div class="card hidden" id="endScreen">
+    <div class="end-score" id="endScore">0</div>
+    <div class="end-grade" id="endGrade"></div>
+    <div class="newbest" id="newBest">🏆 NEW BEST SCORE!</div>
+    <div class="end-rows">
+      <div><span>Correct answers</span><b id="endCorrect">0/10</b></div>
+      <div><span>Best streak</span><b id="endStreak">0 🔥</b></div>
+      <div><span>Best score</span><b id="endBest">0</b></div>
+    </div>
+    <button class="big-btn" id="againBtn">↻ PLAY AGAIN</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctl donate" id="donateBtn">DONATE</button>
+    <button class="ctl icon" id="soundBtn" aria-label="Toggle sound">🔊</button>
+  </div>
+
+  <div class="nav">
+    <a class="menu-pill" href="../">🏠 MENU</a>
+    <div class="others">
+      Other games:
+      <a href="https://zeronom-game.netlify.app/">12 Word Wallet Game</a> ·
+      <a href="../pays/">Scatter Pays</a> ·
+      <a href="../black/">Scatter Black</a> ·
+      <a href="../bom/">Scatter Bom</a> ·
+      <a href="../classic/">Scatter Classic</a> ·
+      <a href="../memory/">Memory Match</a> ·
+      <a href="../catch/">Coin Catcher</a>
+    </div>
+  </div>
+
+  <div class="foot">
+    Fun game only — no real money involved.<br>
+    build by zeronom
+  </div>
+</div>
+
+<div class="overlay" id="donateOverlay">
+  <div class="modal">
+    <h2>DONATE</h2>
+    <p>Donations are voluntary gifts to support zeronom. They do not buy credits and give no rewards.</p>
+    <a class="saweria-link" href="https://saweria.co/zeronom" target="_blank" rel="noopener">Donate via Saweria</a>
+    <div class="wallet-label">EVM wallet (ETH / Base / BSC)</div>
+    <div class="wallet-addr" id="donateAddr">0xbb7ae3f19aafe374eecedec0d65611d445921826</div>
+    <button class="modal-btn copy" id="donateCopy">COPY ADDRESS</button>
+    <button class="modal-btn" id="donateClose">CLOSE</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Question pool: first option is the correct one; options are shuffled at runtime. */
+var QUESTIONS = [
+  { q: "Who created Bitcoin?", a: ["Satoshi Nakamoto", "Vitalik Buterin", "Elon Musk", "Charlie Lee"], e: "Bitcoin was introduced in 2008 by the pseudonymous Satoshi Nakamoto." },
+  { q: "What is the maximum supply of Bitcoin?", a: ["21 million", "100 million", "1 billion", "Unlimited"], e: "Bitcoin's supply is capped at 21 million coins." },
+  { q: "In which year was Bitcoin launched?", a: ["2009", "2005", "2013", "2017"], e: "The Bitcoin network went live in January 2009." },
+  { q: "What is a Bitcoin halving?", a: ["Mining reward is cut in half", "Price is cut in half", "Coins are split in two", "Fees are doubled"], e: "Every 210,000 blocks the mining reward halves, slowing new supply." },
+  { q: "What is the smallest unit of Bitcoin called?", a: ["Satoshi", "Wei", "Gwei", "Lamport"], e: "One satoshi is 0.00000001 BTC." },
+  { q: "Who co-founded Ethereum?", a: ["Vitalik Buterin", "Satoshi Nakamoto", "Changpeng Zhao", "Brian Armstrong"], e: "Vitalik Buterin proposed Ethereum in 2013." },
+  { q: "What does ETH stand for?", a: ["Ether, Ethereum's coin", "Ethereum Token Hub", "Electronic Transfer Hash", "Encrypted Transaction Host"], e: "ETH is ether, the native coin of Ethereum." },
+  { q: "What are smart contracts?", a: ["Self-executing code on a blockchain", "Legal contracts signed online", "AI-written agreements", "Phone contracts"], e: "Smart contracts run automatically when their conditions are met." },
+  { q: "What is 'gas' on Ethereum?", a: ["The fee paid to run transactions", "Fuel for mining machines", "A type of token", "A wallet feature"], e: "Gas measures the computation a transaction uses; you pay for it in ETH." },
+  { q: "Ethereum switched from proof-of-work to proof-of-stake in an event called…", a: ["The Merge", "The Flippening", "The Halving", "The Fork"], e: "The Merge in 2022 cut Ethereum's energy use by over 99%." },
+  { q: "Solana's native coin is called…", a: ["SOL", "SLN", "SOLA", "SUN"], e: "SOL is used for fees and staking on Solana." },
+  { q: "Solana is best known for…", a: ["Very fast, cheap transactions", "Being the first crypto", "Having no blockchain", "Mining with phones only"], e: "Solana processes thousands of transactions per second at low cost." },
+  { q: "What is a seed phrase?", a: ["A list of words that can restore your wallet", "A password for an exchange", "A type of NFT", "A mining code"], e: "Anyone with your seed phrase controls your funds — never share it." },
+  { q: "How many words are in a typical seed phrase?", a: ["12 or 24", "4", "6", "100"], e: "Most wallets use 12 or 24 recovery words." },
+  { q: "Someone asks for your seed phrase to 'verify' your wallet. You should…", a: ["Never share it — it's a scam", "Share it quickly", "Share half of it", "Send a photo of it"], e: "No legit service ever needs your seed phrase." },
+  { q: "Where is the safest place to keep a seed phrase?", a: ["Written offline in a safe place", "In a screenshot", "In your email drafts", "In a cloud note"], e: "Offline storage protects it from hackers and malware." },
+  { q: "What is a hardware wallet?", a: ["A physical device that stores keys offline", "A wallet made of metal coins", "A bank vault", "A phone case"], e: "Hardware wallets keep private keys offline, away from hackers." },
+  { q: "What does 'not your keys, not your coins' mean?", a: ["If an exchange holds your keys, you don't fully control your crypto", "Keys are more valuable than coins", "You should sell your keys", "Coins need physical keys"], e: "Self-custody means only you control your funds." },
+  { q: "A public wallet address is like…", a: ["An account number you can share to receive funds", "Your password", "Your seed phrase", "A secret code"], e: "Sharing your address to receive crypto is safe; sharing keys is not." },
+  { q: "What is a blockchain?", a: ["A shared, append-only ledger of transactions", "A chain of bank vaults", "A type of cryptocurrency", "A computer virus"], e: "Blocks of transactions are linked together and copied across many computers." },
+  { q: "What does decentralization mean?", a: ["No single party controls the network", "The price goes down", "Coins are stored in one place", "Only banks can use it"], e: "Thousands of nodes share control instead of one company." },
+  { q: "What is a block explorer used for?", a: ["Looking up transactions and addresses on-chain", "Mining new blocks", "Storing seed phrases", "Buying crypto"], e: "Explorers like Etherscan or Solscan show public blockchain data." },
+  { q: "A transaction is 'confirmed' when…", a: ["It is included in a block on the chain", "You press send", "The exchange emails you", "The price rises"], e: "More confirmations mean the transaction is harder to reverse." },
+  { q: "What is a stablecoin?", a: ["A token designed to keep a steady value, usually $1", "A coin that never moves", "A mining reward", "A coin made of steel"], e: "Stablecoins like USDT and USDC aim to track the US dollar." },
+  { q: "Which of these is a stablecoin?", a: ["USDC", "DOGE", "SOL", "XRP"], e: "USDC is pegged 1:1 to the US dollar." },
+  { q: "Why do people use stablecoins?", a: ["To hold dollar value inside crypto markets", "To mine faster", "To avoid all fees", "To get free coins"], e: "They let traders park value without leaving crypto." },
+  { q: "What does NFT stand for?", a: ["Non-Fungible Token", "New Financial Token", "Network Fee Token", "Non-Fixed Token"], e: "Each NFT is unique, unlike interchangeable coins." },
+  { q: "'Fungible' means…", a: ["Interchangeable, one unit equals another", "Very expensive", "Impossible to sell", "Made of fungus"], e: "One BTC equals another BTC; NFTs are not interchangeable." },
+  { q: "NFTs are most commonly used for…", a: ["Digital art and collectibles", "Paying gas fees", "Mining", "Stable payments"], e: "NFTs prove ownership of unique digital items." },
+  { q: "What does DeFi stand for?", a: ["Decentralized Finance", "Digital Fiat", "Deferred Finance", "Defined Fees"], e: "DeFi recreates financial services with smart contracts." },
+  { q: "What is a DEX?", a: ["A decentralized exchange run by smart contracts", "A type of wallet", "A mining pool", "A stablecoin"], e: "DEXs let you swap tokens without a central company." },
+  { q: "What is staking?", a: ["Locking coins to help secure a network and earn rewards", "Betting on prices", "Selling coins quickly", "Mining with a phone"], e: "Stakers validate transactions in proof-of-stake networks." },
+  { q: "What is liquidity in DeFi?", a: ["Funds available for trading in a pool", "Water cooling for miners", "Cash in a bank", "A type of token"], e: "Liquidity providers deposit pairs of tokens so others can swap." },
+  { q: "What is an airdrop?", a: ["Free tokens distributed to wallet addresses", "Dropping coins from a plane", "A price crash", "A wallet backup"], e: "Projects airdrop tokens to early users or holders." },
+  { q: "A website promises to double your crypto if you send some first. This is…", a: ["A classic scam", "A good investment", "A staking program", "An airdrop"], e: "No one doubles your money for free — it's theft." },
+  { q: "What is phishing?", a: ["Fake sites/messages that steal your credentials", "Mining in the ocean", "A trading strategy", "A wallet type"], e: "Always check the URL before connecting your wallet." },
+  { q: "Before approving a wallet transaction, you should check…", a: ["The site, amount, and what permission you grant", "Only the logo", "Nothing, just click fast", "The weather"], e: "Malicious approvals can drain your wallet." },
+  { q: "What is two-factor authentication (2FA) for?", a: ["Adding a second lock beyond your password", "Doubling your coins", "Faster transactions", "Lower fees"], e: "2FA makes stolen passwords much less useful." },
+  { q: "What does DYOR mean in crypto?", a: ["Do Your Own Research", "Double Your Own Returns", "Deposit Your Own Rupees", "Don't Yield Or Return"], e: "Always research before buying anything." },
+  { q: "What is market capitalization?", a: ["Price multiplied by circulating supply", "The highest price ever", "Total fees paid", "Number of wallets"], e: "Market cap = price × coins in circulation." },
+  { q: "A 'bull market' means prices are generally…", a: ["Rising", "Falling", "Frozen", "Random only"], e: "Bulls push prices up; bears drag them down." },
+  { q: "What is a rug pull?", a: ["Developers abandon a project and take the funds", "A carpet cleaning service", "A price pump", "A wallet feature"], e: "Rug pulls are common in fake token launches — be careful." },
+  { q: "Which wallet type is connected to the internet?", a: ["Hot wallet", "Cold wallet", "Paper wallet", "Hardware wallet"], e: "Hot wallets are convenient but more exposed to attacks." },
+  { q: "What is the main purpose of a private key?", a: ["To prove ownership and sign transactions", "To receive funds", "To check prices", "To mine blocks"], e: "Whoever holds the private key controls the funds." },
+  { q: "Sending crypto to the wrong network usually results in…", a: ["Funds being lost or stuck", "Automatic refund", "Double coins", "Lower fees"], e: "Always double-check the network before sending." }
+];
+
+var TOTAL_Q = 10, TIME_PER_Q = 20;
+var round = [], qIndex = 0, score = 0, streak = 0, bestStreak = 0, correctCount = 0;
+var timerId = null, timeLeft = 0, answered = false, lastTickSec = -1;
+var soundOn = true, audioCtx = null;
+
+function $(id) { return document.getElementById(id); }
+function shuffle(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function getBest() {
+  try { return parseInt(localStorage.getItem("zro-quiz-best") || "0", 10) || 0; }
+  catch (e) { return 0; }
+}
+function setBest(v) {
+  try { localStorage.setItem("zro-quiz-best", String(v)); } catch (e) {}
+}
+
+/* ---------- Sound (WebAudio beeps) ---------- */
+function beep(freq, dur, type, delay, vol) {
+  if (!soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var t = audioCtx.currentTime + (delay || 0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) {}
+}
+function sndCorrect() { beep(660, 0.12, "sine", 0); beep(880, 0.16, "sine", 0.1); beep(1320, 0.2, "sine", 0.2); }
+function sndWrong() { beep(220, 0.25, "sawtooth", 0, 0.07); beep(165, 0.3, "sawtooth", 0.12, 0.07); }
+function sndTick() { beep(1050, 0.05, "square", 0, 0.04); }
+function sndFinish() {
+  var notes = [523, 659, 784, 1047];
+  for (var i = 0; i < notes.length; i++) beep(notes[i], 0.22, "triangle", i * 0.14, 0.14);
+}
+$("soundBtn").addEventListener("click", function () {
+  soundOn = !soundOn;
+  this.textContent = soundOn ? "🔊" : "🔇";
+  if (soundOn) beep(880, 0.08, "sine", 0);
+});
+
+/* ---------- Game flow ---------- */
+function updatePanel() {
+  $("stScore").textContent = score.toLocaleString("en-US");
+  $("stQ").textContent = (round.length ? Math.min(qIndex + 1, TOTAL_Q) : "–") + "/" + TOTAL_Q;
+  $("stStreak").textContent = streak + " 🔥";
+}
+function show(screenId) {
+  ["startScreen", "quizScreen", "endScreen"].forEach(function (id) {
+    $(id).classList.toggle("hidden", id !== screenId);
+  });
+}
+function startGame() {
+  round = shuffle(QUESTIONS).slice(0, TOTAL_Q);
+  qIndex = 0; score = 0; streak = 0; bestStreak = 0; correctCount = 0;
+  show("quizScreen");
+  showQuestion();
+}
+function showQuestion() {
+  answered = false;
+  var item = round[qIndex];
+  $("qText").textContent = item.q;
+  $("feedback").className = "feedback";
+  $("feedback").innerHTML = "";
+  $("nextBtn").classList.add("hidden");
+  var opts = shuffle(item.a.map(function (text, i) { return { text: text, correct: i === 0 }; }));
+  var box = $("opts");
+  box.innerHTML = "";
+  var letters = ["A", "B", "C", "D"];
+  opts.forEach(function (opt, i) {
+    var b = document.createElement("button");
+    b.className = "opt";
+    b.textContent = letters[i] + ". " + opt.text;
+    b.addEventListener("click", function () { answer(opt.correct, b); });
+    box.appendChild(b);
+  });
+  updatePanel();
+  startTimer();
+}
+function startTimer() {
+  stopTimer();
+  timeLeft = TIME_PER_Q;
+  lastTickSec = -1;
+  drawTimer();
+  var last = Date.now();
+  timerId = setInterval(function () {
+    var now = Date.now();
+    timeLeft -= (now - last) / 1000;
+    last = now;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      drawTimer();
+      stopTimer();
+      if (!answered) answer(false, null, true);
+      return;
+    }
+    var sec = Math.ceil(timeLeft);
+    if (sec <= 5 && sec !== lastTickSec) { lastTickSec = sec; sndTick(); }
+    drawTimer();
+  }, 50);
+}
+function drawTimer() {
+  var bar = $("timerBar");
+  bar.style.width = (timeLeft / TIME_PER_Q * 100) + "%";
+  bar.classList.toggle("low", timeLeft <= 5);
+}
+function stopTimer() {
+  if (timerId) { clearInterval(timerId); timerId = null; }
+}
+function answer(isCorrect, btn, timedOut) {
+  if (answered) return;
+  answered = true;
+  stopTimer();
+  var item = round[qIndex];
+  var buttons = $("opts").children;
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].disabled = true;
+    if (buttons[i].textContent.slice(3) === item.a[0]) buttons[i].classList.add("right");
+  }
+  var fb = $("feedback");
+  if (isCorrect) {
+    streak++;
+    if (streak > bestStreak) bestStreak = streak;
+    correctCount++;
+    var timeBonus = Math.round(timeLeft / TIME_PER_Q * 50);
+    var streakBonus = Math.min((streak - 1) * 10, 50);
+    var gained = 100 + timeBonus + streakBonus;
+    score += gained;
+    sndCorrect();
+    fb.className = "feedback show good";
+    fb.innerHTML = "<div class=\"head\">✅ Correct! <span class=\"pts\">+" + gained + " pts</span></div>" +
+      "100 base + " + timeBonus + " time bonus" +
+      (streakBonus ? " + " + streakBonus + " streak bonus 🔥" : "") +
+      "<br>" + item.e;
+  } else {
+    if (btn) btn.classList.add("wrong");
+    streak = 0;
+    sndWrong();
+    fb.className = "feedback show bad";
+    fb.innerHTML = "<div class=\"head\">" + (timedOut ? "⏰ Time's up!" : "❌ Not quite.") + "</div>" +
+      "Correct answer: <b>" + item.a[0] + "</b><br>" + item.e;
+  }
+  updatePanel();
+  var next = $("nextBtn");
+  next.textContent = (qIndex === TOTAL_Q - 1) ? "SEE RESULTS 🏁" : "NEXT ➜";
+  next.classList.remove("hidden");
+}
+function nextQuestion() {
+  qIndex++;
+  if (qIndex >= TOTAL_Q) endGame();
+  else showQuestion();
+}
+function gradeFor(correct) {
+  if (correct === 10) return "🏆 Crypto Master! Perfect score!";
+  if (correct >= 8) return "🌟 Crypto Expert! Almost flawless.";
+  if (correct >= 6) return "💪 Solid knowledge! Keep stacking sats of wisdom.";
+  if (correct >= 4) return "🌱 Getting there — every expert started somewhere.";
+  return "🐣 Crypto newbie — play again and learn as you go!";
+}
+function endGame() {
+  stopTimer();
+  show("endScreen");
+  sndFinish();
+  var best = getBest();
+  var isNewBest = score > best;
+  if (isNewBest) { best = score; setBest(best); }
+  $("endScore").textContent = score.toLocaleString("en-US");
+  $("endGrade").textContent = gradeFor(correctCount);
+  $("newBest").classList.toggle("show", isNewBest);
+  $("endCorrect").textContent = correctCount + "/" + TOTAL_Q;
+  $("endStreak").textContent = bestStreak + " 🔥";
+  $("endBest").textContent = best.toLocaleString("en-US");
+  $("bestScore").textContent = best.toLocaleString("en-US");
+  updatePanel();
+}
+$("startBtn").addEventListener("click", startGame);
+$("againBtn").addEventListener("click", startGame);
+$("nextBtn").addEventListener("click", nextQuestion);
+$("bestScore").textContent = getBest().toLocaleString("en-US");
+updatePanel();
+
+/* ---------- Donate modal ---------- */
+(function () {
+  var ov = $("donateOverlay");
+  $("donateBtn").addEventListener("click", function () { ov.classList.add("show"); });
+  $("donateClose").addEventListener("click", function () { ov.classList.remove("show"); });
+  ov.addEventListener("click", function (e) { if (e.target === ov) ov.classList.remove("show"); });
+  var copyBtn = $("donateCopy");
+  copyBtn.addEventListener("click", function () {
+    var addr = $("donateAddr").textContent.trim();
+    function done() {
+      copyBtn.textContent = "COPIED!";
+      setTimeout(function () { copyBtn.textContent = "COPY ADDRESS"; }, 1600);
+    }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = addr; ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(addr).then(done, fallback);
+    } else { fallback(); }
+  });
+})();
+</script>
+</body>
+</html>
