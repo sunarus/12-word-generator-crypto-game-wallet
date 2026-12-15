@@ -136,6 +136,31 @@
   .copy-btn { background: rgba(255,255,255,.1); color: #fff; border: 1.5px solid rgba(255,255,255,.45); }
   .donate-btn { background: linear-gradient(180deg, #ffe98a, #ffb52e); border-color: transparent; color: #4a2400; box-shadow: 0 3px 0 #b95a00; }
   .donate-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #b95a00; }
+
+  /* Scatter lightning: bolt strikes the TOP of the scatter symbol */
+  .bolt-layer { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+  .bolt-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bolt-flash { position: fixed; inset: 0; pointer-events: none; z-index: 59;
+    background: radial-gradient(circle at 50% 42%, rgba(235,245,255,.95) 0%, rgba(165,210,255,.55) 45%, rgba(110,160,255,.18) 75%, rgba(110,160,255,0) 100%);
+    animation: boltFlash .38s ease-out both; }
+  @keyframes boltFlash { 0% { opacity: 0; } 14% { opacity: var(--flash-o, .2); } 100% { opacity: 0; } }
+  .bolt-hit { position: fixed; pointer-events: none; z-index: 61; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.98) 0%, rgba(165,215,255,.85) 32%, rgba(90,140,255,.32) 58%, rgba(90,140,255,0) 72%);
+    animation: boltHit .5s ease-out both; }
+  @keyframes boltHit {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.35); }
+    18% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.7); }
+  }
+  .cell.zap { animation: zapTop .55s ease-out; }
+  @keyframes zapTop {
+    0% { box-shadow: 0 -16px 28px 9px rgba(170,215,255,.95), 0 0 16px 4px rgba(255,215,0,.75), inset 0 12px 18px rgba(255,255,255,.92); filter: brightness(1.7); }
+    100% { box-shadow: 0 0 16px 4px rgba(255,215,0,.75), inset 0 2px 0 rgba(255,255,255,.5); filter: brightness(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bolt-hit, .bolt-flash { animation-duration: .01s; }
+    .cell.zap { animation: none; }
+  }
 </style>
 </head>
 <body>
@@ -360,7 +385,7 @@ function beep(freq, dur, type, vol) {
 const sSpin = () => { beep(520, .12, "triangle"); setTimeout(() => beep(760, .12, "triangle"), 90); };
 const sStop = () => beep(320, .09, "square", .045);
 const sWin  = () => { [660, 880, 1100].forEach((f, i) => setTimeout(() => beep(f, .16, "sine", .07), i * 95)); };
-const sScatter = () => sFanfare();
+const sScatter = () => { sFanfare(); lightningStorm(); };
 // --- Scatter signature sounds (synthesized, no audio files; respects mute) ---
 function tone(freq, dur, type, vol, delay, slideTo) {
   if (!soundOn) return;
@@ -404,12 +429,96 @@ const sBigWin = () => {
   [784, 988, 1175, 1568, 1175, 1568, 2093].forEach((f, i) => tone(f, .3, "triangle", .09, i * .14));
   [1568, 2093, 2637].forEach(f => tone(f, .7, "sine", .06, 1.0));
 };
+// --- Scatter lightning: bolt strikes the TOP of the scatter symbol ---
+const reducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+function boltLayer() {
+  let l = document.querySelector(".bolt-layer");
+  if (!l) { l = document.createElement("div"); l.className = "bolt-layer"; document.body.appendChild(l); }
+  return l;
+}
+function lightningStrike(cellIndex, n) {
+  try {
+    const el = document.querySelectorAll("#grid .cell")[cellIndex];
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const tx = r.left + r.width / 2, ty = r.top + 2; // top edge of the scatter symbol
+    el.classList.remove("zap"); void el.offsetWidth; el.classList.add("zap");
+    setTimeout(() => el.classList.remove("zap"), 600);
+    if (reducedMotion) return;
+    const power = Math.min(n || 1, 5);
+    const layer = boltLayer();
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 " + window.innerWidth + " " + window.innerHeight);
+    // one jagged path from above down to the top of the symbol
+    const pts = [], segs = 7;
+    let x = tx + (Math.random() * 90 - 45);
+    pts.push([x, -10]);
+    for (let i = 1; i < segs; i++) {
+      const y = (ty + 10) * i / segs - 10;
+      x += (tx - x) * (i / segs) * 0.55 + (Math.random() * 44 - 22);
+      pts.push([x, y]);
+    }
+    pts.push([tx, ty]);
+    const drawBolt = (points, width, color, opacity) => {
+      const pl = document.createElementNS(NS, "polyline");
+      pl.setAttribute("points", points.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" "));
+      pl.setAttribute("fill", "none");
+      pl.setAttribute("stroke", color);
+      pl.setAttribute("stroke-width", width);
+      pl.setAttribute("stroke-linejoin", "round");
+      pl.setAttribute("stroke-linecap", "round");
+      pl.setAttribute("opacity", opacity);
+      pl.style.filter = "drop-shadow(0 0 6px rgba(140,190,255,.95)) drop-shadow(0 0 16px rgba(80,130,255,.7))";
+      svg.appendChild(pl);
+    };
+    drawBolt(pts, 5 + power * 1.7, "rgba(110,170,255,.55)", .85); // outer glow
+    drawBolt(pts, 1.8 + power * .8, "#ffffff", 1);                 // white core
+    if (power >= 2) { // forked branch from mid-bolt
+      const mid = pts[3];
+      const dir = Math.random() < .5 ? -1 : 1;
+      drawBolt([mid,
+        [mid[0] + dir * (26 + power * 7), mid[1] + (ty - mid[1]) * .45],
+        [mid[0] + dir * (14 + power * 5), mid[1] + (ty - mid[1]) * .8]],
+        1.4 + power * .5, "rgba(190,225,255,.9)", .8);
+    }
+    layer.appendChild(svg);
+    // whole-screen flash, brighter with each scatter
+    const flash = document.createElement("div");
+    flash.className = "bolt-flash";
+    flash.style.setProperty("--flash-o", Math.min(.10 + power * .07, .45));
+    layer.appendChild(flash);
+    setTimeout(() => flash.remove(), 420);
+    // glow burst centred on the strike point at the top of the symbol
+    const hit = document.createElement("div");
+    hit.className = "bolt-hit";
+    const size = 52 + power * 17;
+    hit.style.width = size + "px"; hit.style.height = size + "px";
+    hit.style.left = tx + "px"; hit.style.top = ty + "px";
+    layer.appendChild(hit);
+    setTimeout(() => { svg.remove(); hit.remove(); }, 480);
+  } catch (e) { /* effect is optional */ }
+}
+// Free-spin storm: repeated strikes on the tops of the landed scatters.
+function lightningStorm() {
+  try {
+    const cells = [...document.querySelectorAll("#grid .cell")];
+    if (!cells.length) return;
+    const sc = cells.map((el, i) => el.classList.contains("scatter") ? i : -1).filter(i => i >= 0);
+    const targets = sc.length ? sc : [Math.floor(cells.length / 2)];
+    const strikes = Math.max(4, targets.length + 2);
+    for (let k = 0; k < strikes; k++) {
+      const idx = targets[k % targets.length];
+      setTimeout(() => lightningStrike(idx, Math.min(k + 1, 5)), k * 115);
+    }
+  } catch (e) { /* effect is optional */ }
+}
 // Schedule landing thuds for the scatters on the initial grid (drop games),
 // in column order to match the drop animation; anticipation after the 2nd.
 function scatterLandingSounds(cells, colDelayMs) {
   const sorted = cells.slice().sort((a, b) => (a % COLS) - (b % COLS) || a - b);
   sorted.forEach((cell, k) => {
-    setTimeout(() => sScatterLand(k + 1), 140 + (cell % COLS) * colDelayMs + k * 110);
+    setTimeout(() => { sScatterLand(k + 1); lightningStrike(cell, k + 1); }, 140 + (cell % COLS) * colDelayMs + k * 110);
   });
   if (sorted.length >= 2) {
     const second = sorted[1];
@@ -466,7 +575,7 @@ async function animateReels(finalGrid) {
         stopped[c] = true; sStop();
         // scatter landing thud(s) for this reel, pitch climbing per scatter
         for (let r = 0; r < ROWS; r++) {
-          if (finalGrid[r * COLS + c] === "SCATTER") { scattersLanded++; sScatterLand(scattersLanded); }
+          if (finalGrid[r * COLS + c] === "SCATTER") { scattersLanded++; sScatterLand(scattersLanded); const zi = r * COLS + c, zn = scattersLanded; setTimeout(() => lightningStrike(zi, zn), 40); }
         }
         // anticipation: 2+ scatters in while later reels still spin
         if (scattersLanded >= 2 && !anticipationPlayed && !stopped.every(Boolean)) {
@@ -483,11 +592,11 @@ async function animateReels(finalGrid) {
   }
   render(finalGrid, null, null);
   // quick-stop: reels landed at once, still play any unheard scatter thuds
-  const totalScatters = finalGrid.filter(id => id === "SCATTER").length;
-  while (scattersLanded < totalScatters) {
+  const scatterIdx = finalGrid.map((id, i) => id === "SCATTER" ? i : -1).filter(i => i >= 0);
+  while (scattersLanded < scatterIdx.length) {
     scattersLanded++;
-    const n = scattersLanded;
-    setTimeout(() => sScatterLand(n), (n - 1) * 140);
+    const n = scattersLanded, zi = scatterIdx[n - 1];
+    setTimeout(() => { sScatterLand(n); lightningStrike(zi, n); }, (n - 1) * 140);
   }
 }
 
