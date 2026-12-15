@@ -160,6 +160,26 @@
     .bolt-hit, .bolt-flash { animation-duration: .01s; }
     .cell.zap { animation: none; }
   }
+  /* Zeronom features (mobile-first) */
+  .feature-bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px auto 4px;max-width:560px;width:100%;box-sizing:border-box;padding:0 6px}
+  .feat{flex:1 1 30%;min-height:44px;min-width:96px;padding:10px 6px;border-radius:12px;border:1px solid rgba(255,215,0,.55);background:rgba(20,16,40,.85);color:#ffe97a;font-weight:800;font-size:14px;cursor:pointer;touch-action:manipulation}
+  .feat.on{background:#ffd700;color:#241a00}
+  .feat:disabled{opacity:.55;cursor:default}
+  .records-panel{display:none;max-width:560px;width:calc(100% - 12px);box-sizing:border-box;margin:8px auto;padding:12px 14px;border-radius:14px;background:rgba(12,10,28,.92);border:1px solid rgba(255,215,0,.4);color:#fff;font-size:15px;text-align:left}
+  .records-panel.show{display:block}
+  .best-line{font-weight:900;color:#ffd700;font-size:16px}
+  .hist-title{margin-top:8px;font-weight:800}
+  .hist-list{margin:4px 0 0;padding-left:20px;line-height:1.5}
+  body.turbo .cell.drop{animation-duration:.14s}
+  .wc-share{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;justify-content:center}
+  .wc-share button{min-height:44px;padding:10px 18px;border-radius:999px;border:2px solid #ffd700;background:rgba(0,0,0,.55);color:#fff;font-weight:900;font-size:15px;cursor:pointer;touch-action:manipulation}
+  .wheel-card{text-align:center}
+  .wheel-wrap{position:relative;width:min(280px,78vw);height:min(280px,78vw);margin:12px auto}
+  .wheel-pointer{position:absolute;top:-6px;left:50%;transform:translateX(-50%);z-index:2;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:24px solid #ffd700;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+  .wheel{position:absolute;inset:0;border-radius:50%;border:6px solid #ffd700;box-shadow:0 8px 30px rgba(0,0,0,.55),inset 0 0 0 4px rgba(0,0,0,.35);background:conic-gradient(#7b2ff7 0 45deg,#f107a3 45deg 90deg,#ff8c42 90deg 135deg,#ffd700 135deg 180deg,#14f195 180deg 225deg,#19b5fe 225deg 270deg,#9945ff 270deg 315deg,#ff3860 315deg 360deg)}
+  .wheel span{position:absolute;top:50%;left:50%;margin:-11px 0 0 -22px;width:44px;text-align:center;font-weight:900;font-size:15px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+  .wheel-result{font-size:16px;font-weight:800;min-height:22px}
+  @media (max-width:420px){.feat{flex-basis:30%;font-size:13px;min-width:88px}.records-panel{font-size:14px}}
 </style>
 </head>
 <body>
@@ -194,6 +214,33 @@
     <button class="side donate-btn" id="donateBtn">DONATE</button>
   </div>
   <div class="msg" id="msg"></div>
+  <div class="feature-bar">
+    <button class="feat" id="turboBtn">TURBO</button>
+    <button class="feat" data-auto="10">AUTO 10</button>
+    <button class="feat" data-auto="50">AUTO 50</button>
+    <button class="feat" data-auto="100">AUTO 100</button>
+    <button class="feat" id="dailyBtn">DAILY BONUS</button>
+    <button class="feat" id="recordsBtn">BEST / HISTORY</button>
+    <button class="feat" id="fsBtn" aria-label="Fullscreen">&#9974; FULLSCREEN</button>
+  </div>
+  <div class="records-panel" id="recordsPanel">
+    <div class="best-line" id="bestWinLine">BEST WIN: -</div>
+    <div class="hist-title">Recent wins</div>
+    <ul class="hist-list" id="histList"></ul>
+  </div>
+  <div class="overlay" id="wheelOverlay">
+    <div class="card wheel-card">
+      <h2>DAILY BONUS</h2>
+      <div class="wheel-wrap"><div class="wheel-pointer"></div><div class="wheel" id="wheel">
+        <span style="transform:rotate(22.5deg) translateY(-92px)">5K</span><span style="transform:rotate(67.5deg) translateY(-92px)">10K</span><span style="transform:rotate(112.5deg) translateY(-92px)">25K</span><span style="transform:rotate(157.5deg) translateY(-92px)">50K</span><span style="transform:rotate(202.5deg) translateY(-92px)">100K</span><span style="transform:rotate(247.5deg) translateY(-92px)">250K</span><span style="transform:rotate(292.5deg) translateY(-92px)">500K</span><span style="transform:rotate(337.5deg) translateY(-92px)">1M</span>
+      </div></div>
+      <p class="wheel-result" id="wheelResult">Spin the wheel for free ZRO credits!</p>
+      <button class="dep-go" id="wheelSpinBtn">SPIN WHEEL</button>
+      <button class="close" id="wheelClose">CLOSE</button>
+      <p class="dep-note">Free play credits, once a day. Cannot be cashed out.</p>
+    </div>
+  </div>
+
   <nav class="game-nav">
     <a class="menu-btn" href="../index.html">&#127968; MENU</a>
     <div class="other">Other games: <a href="../pays/index.html">Scatter Pays</a> &middot; <a href="../bom/index.html">Scatter Bom</a> &middot; <a href="../classic/index.html">Scatter Classic</a> &middot; <a href="https://zeronom-game.netlify.app/">12 Word Wallet Game</a></div>
@@ -277,7 +324,7 @@ const TOTAL_W = SYMBOLS.reduce((a, s) => a + s.w, 0);
 const BETS = [100, 200, 500, 1000, 2000, 5000, 10000];
 const BASE_MULT = [1, 2, 3, 5];
 
-let balance = 1000000, betIdx = 2, grid = [], busy = false, auto = false, soundOn = true;
+let balance = 1000000, betIdx = 2, grid = [], busy = false, auto = false, autoLeft = 0, soundOn = true;
 let freeSpins = 0, fsTotal = 0, fsPlayed = 0, fsMult = 1;
 
 const $ = id => document.getElementById(id);
@@ -286,6 +333,8 @@ const fmt = n => Math.round(n).toLocaleString("en-US");
 // Pending sleeps resolve at once and new sleeps are near-instant while
 // quickStop is set; it resets at the start of every spin.
 let quickStop = false;
+let turboOn = false;
+try { turboOn = sessionStorage.getItem("zeronomTurbo") === "on"; } catch (e) {}
 // Pause: pressing PAUSE freezes the sequence mid-spin. Pending sleeps hold
 // their remaining time and resume exactly where they left off; the grid,
 // pending result and balances are untouched.
@@ -297,7 +346,7 @@ function waitWhilePaused() {
 }
 const sleep = ms => new Promise(resolve => {
   if (quickStop) { setTimeout(resolve, 10); return; }
-  let remaining = ms, started = 0, timer = null;
+  let remaining = turboOn ? Math.max(10, ms * 0.35) : ms, started = 0, timer = null;
   const done = () => { sleepers.delete(done); resolve(); };
   const arm = () => {
     if (quickStop) { done(); return; }
@@ -579,8 +628,9 @@ async function winCelebration(amount, bet) {
   if (!winCssDone) { const st = document.createElement("style"); st.textContent = WIN_CSS; document.head.appendChild(st); winCssDone = true; }
   const ov = document.createElement("div");
   ov.className = "win-celebrate tier" + tier;
-  ov.innerHTML = '<div class="wc-title">' + label + '</div><div class="wc-amount">0 ZRO</div><div class="wc-hint">tap to continue</div>';
+  ov.innerHTML = '<div class="wc-title">' + label + '</div><div class="wc-amount">0 ZRO</div><div class="wc-share"><button data-share="x">SHARE ON X</button><button data-share="wa">SHARE ON WHATSAPP</button></div><div class="wc-hint">tap to continue</div>';
   document.body.appendChild(ov);
+  wireShareButtons(ov, label, amount, bet);
   const amtEl = ov.querySelector(".wc-amount");
   const dur = reducedMotion ? 700 : tier === 3 ? 4200 : tier === 2 ? 3400 : 2600;
   let musicWasOn = false;
@@ -857,7 +907,7 @@ async function runFreeSpins() {
   musicFast = false;
   banner("");
   msg("Total free spins win: " + fmt(fsTotal) + " ZRO!");
-  await winCelebration(fsTotal, BETS[betIdx]);
+  recordWin(fsTotal, BETS[betIdx]); await winCelebration(fsTotal, BETS[betIdx]);
 }
 
 async function spinOnce() {
@@ -870,7 +920,7 @@ async function spinOnce() {
   balance -= bet; updatePanel(0); msg("");
   const res = await playSpin(false);
   balance += res.win; updatePanel(res.win);
-  await winCelebration(res.win, BETS[betIdx]);
+  recordWin(res.win, BETS[betIdx]); await winCelebration(res.win, BETS[betIdx]);
   if (res.win > 0) msg("You won " + fmt(res.win) + " ZRO!");
   if (res.scatters >= 3) {
     freeSpins = 10;
@@ -884,14 +934,26 @@ async function mainLoop() {
   busy = true;
   quickStop = false;
   setPaused(false);
-  $("spinBtn").textContent = "STOP";
-  $("spinBtn").classList.add("stopping");
-  do { await spinOnce(); await sleep(auto ? 350 : 0); } while (auto);
+  if (typeof setControls === "function") setControls();
+  else { $("spinBtn").textContent = "STOP"; $("spinBtn").classList.add("stopping"); }
+  while (true) {
+    if (auto && balance < (typeof effBet === "function" ? effBet() : BETS[betIdx])) {
+      auto = false; autoLeft = 0; updateAutoBtn();
+      msg("Auto stopped: insufficient balance.");
+      break;
+    }
+    await spinOnce(); // includes free-spin round + win overlay: auto pauses through both
+    if (!auto) break;
+    autoLeft--; updateAutoBtn();
+    if (autoLeft <= 0) { auto = false; updateAutoBtn(); break; }
+    await sleep(turboOn ? 120 : 350);
+    if (!auto) break;
+  }
   busy = false;
   quickStop = false;
   setPaused(false);
-  $("spinBtn").textContent = "SPIN";
-  $("spinBtn").classList.remove("stopping");
+  if (typeof setControls === "function") setControls();
+  else { $("spinBtn").textContent = "SPIN"; $("spinBtn").classList.remove("stopping"); }
 }
 
 $("pauseBtn").addEventListener("click", () => {
@@ -900,16 +962,10 @@ $("pauseBtn").addEventListener("click", () => {
 });
 $("spinBtn").addEventListener("click", () => {
   if (busy) { setQuickStop(); return; } // STOP: fast-forward the current spin
-  auto = false; $("autoBtn").classList.remove("on"); $("autoBtn").textContent = "AUTO";
+  auto = false; autoLeft = 0; updateAutoBtn();
   mainLoop();
 });
-$("autoBtn").addEventListener("click", () => {
-  auto = !auto;
-  $("autoBtn").classList.toggle("on", auto);
-  $("autoBtn").textContent = auto ? "STOP" : "AUTO";
-  if (auto) mainLoop();
-  else if (busy) setQuickStop(); // STOP auto: cancel auto and fast-forward now
-});
+$("autoBtn").addEventListener("click", () => { if (auto) stopAuto(true); else startAuto(10); });
 $("betMinus").addEventListener("click", () => { if (!busy && betIdx > 0) { betIdx--; updatePanel(); } });
 $("betPlus").addEventListener("click", () => { if (!busy && betIdx < BETS.length - 1) { betIdx++; updatePanel(); } });
 $("soundBtn").addEventListener("click", () => {
@@ -987,6 +1043,139 @@ updatePanel(0);
       navigator.clipboard.writeText(addr).then(done, fallback);
     } else { fallback(); }
   });
+})();
+// --- Zeronom features: turbo, counted auto, best/history, daily bonus wheel, share, fullscreen ---
+const GAME_SLUG = "black", GAME_NAME = "Zeronom Scatter Black";
+const LS_BEST = "zeronom_best_" + GAME_SLUG, LS_HIST = "zeronom_hist_" + GAME_SLUG, LS_DAILY = "zeronom_daily_" + GAME_SLUG;
+function lsGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function todayKey(d) { d = d || new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+function recordWin(amount, bet) {
+  if (!amount || amount <= 0) return;
+  const mult = bet ? Math.round(amount / bet * 10) / 10 : 0;
+  const entry = { amount: Math.round(amount), mult: mult, date: todayKey() };
+  const best = lsGet(LS_BEST, null);
+  if (!best || entry.amount > best.amount) lsSet(LS_BEST, entry);
+  const hist = lsGet(LS_HIST, []); hist.unshift(entry); lsSet(LS_HIST, hist.slice(0, 10));
+  renderRecords();
+}
+function renderRecords() {
+  const best = lsGet(LS_BEST, null), hist = lsGet(LS_HIST, []);
+  const b = $("bestWinLine"), h = $("histList");
+  if (b) b.textContent = best ? ("BEST WIN: " + fmt(best.amount) + " ZRO (" + best.mult + "x) - " + best.date) : "BEST WIN: no wins yet - good luck!";
+  if (h) h.innerHTML = hist.length ? hist.map(e => "<li>" + fmt(e.amount) + " ZRO (" + e.mult + "x) - " + e.date + "</li>").join("") : "<li>No wins recorded yet.</li>";
+}
+function shareWin(label, amount, bet) {
+  const mult = bet ? Math.round(amount / bet) : 0;
+  const text = "I just hit a " + label + " " + mult + "x (" + fmt(amount) + " ZRO) on " + GAME_NAME + "! Play free:";
+  const url = "https://zeronom.itch.io/zeronom-games";
+  return {
+    text: text, url: url,
+    x: "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url),
+    wa: "https://wa.me/?text=" + encodeURIComponent(text + " " + url)
+  };
+}
+function wireShareButtons(ov, label, amount, bet) {
+  ov.querySelectorAll("[data-share]").forEach(btn => {
+    btn.addEventListener("pointerdown", e => e.stopPropagation());
+    btn.addEventListener("click", e => {
+      e.stopPropagation(); e.preventDefault();
+      const s = shareWin(label, amount, bet);
+      window.open(btn.dataset.share === "wa" ? s.wa : s.x, "_blank", "noopener");
+    });
+  });
+}
+function updateAutoBtn() {
+  const b = $("autoBtn");
+  if (b) { b.classList.toggle("on", auto); b.textContent = auto ? ("STOP " + autoLeft) : "AUTO"; }
+  document.querySelectorAll("[data-auto]").forEach(x => x.classList.toggle("on", auto));
+}
+function stopAuto(fast) {
+  auto = false; autoLeft = 0; updateAutoBtn();
+  if (fast && busy) setQuickStop();
+}
+function startAuto(n) {
+  if (auto) { stopAuto(true); return; }
+  if (busy) return;
+  auto = true; autoLeft = n; updateAutoBtn(); mainLoop();
+}
+function updateTurboBtn() {
+  const b = $("turboBtn");
+  if (b) { b.classList.toggle("on", turboOn); b.textContent = turboOn ? "TURBO ON" : "TURBO"; }
+  document.body.classList.toggle("turbo", turboOn);
+}
+// Daily bonus wheel
+const WHEEL_PRIZES = [5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000];
+const WHEEL_W = [30, 25, 18, 12, 7, 4, 2.5, 1.5];
+function pickPrize() {
+  let r = Math.random() * 100;
+  for (let i = 0; i < WHEEL_PRIZES.length; i++) { r -= WHEEL_W[i]; if (r < 0) return i; }
+  return 0;
+}
+function dailyClaimed() { return lsGet(LS_DAILY, "") === todayKey(); }
+function msToMidnight() { const n = new Date(), m = new Date(n); m.setHours(24,0,0,0); return m - n; }
+function updateDailyBtn() {
+  const b = $("dailyBtn"); if (!b) return;
+  if (dailyClaimed()) {
+    const ms = msToMidnight(), hh = Math.floor(ms/3600000), mm = Math.floor(ms%3600000/60000);
+    b.disabled = true; b.textContent = "DAILY BONUS " + hh + "h " + String(mm).padStart(2,"0") + "m";
+  } else { b.disabled = false; b.textContent = "DAILY BONUS"; }
+}
+let wheelSpinning = false, wheelDeg = 0;
+function openWheel() {
+  const ov = $("wheelOverlay"); if (!ov) return;
+  $("wheelResult").textContent = dailyClaimed() ? "Already claimed today. Come back tomorrow!" : "Spin the wheel for free ZRO credits!";
+  $("wheelSpinBtn").disabled = dailyClaimed() || wheelSpinning;
+  ov.classList.add("show");
+}
+function spinWheel() {
+  if (wheelSpinning || dailyClaimed()) return;
+  wheelSpinning = true;
+  lsSet(LS_DAILY, todayKey()); // claim first: a second claim today is refused
+  const idx = pickPrize(), prize = WHEEL_PRIZES[idx];
+  const seg = 360 / WHEEL_PRIZES.length;
+  const target = 360 * 6 + (360 - (idx * seg + seg / 2));
+  wheelDeg += target - (wheelDeg % 360);
+  const wheel = $("wheel");
+  wheel.style.transition = reducedMotion ? "none" : "transform 4s cubic-bezier(.12,.8,.08,1)";
+  wheel.style.transform = "rotate(" + wheelDeg + "deg)";
+  $("wheelSpinBtn").disabled = true;
+  $("wheelResult").textContent = "Spinning...";
+  setTimeout(() => {
+    wheelSpinning = false;
+    balance += prize; updatePanel();
+    $("wheelResult").textContent = "You won " + fmt(prize) + " ZRO free credits!";
+    msg("Daily bonus: +" + fmt(prize) + " ZRO!");
+    try { winFanfare(1); } catch (e) {}
+    updateDailyBtn();
+  }, reducedMotion ? 60 : 4100);
+}
+(function initFeatures() {
+  document.querySelectorAll("[data-auto]").forEach(b => b.addEventListener("click", () => startAuto(Number(b.dataset.auto))));
+  const tb = $("turboBtn");
+  if (tb) tb.addEventListener("click", () => {
+    turboOn = !turboOn;
+    try { sessionStorage.setItem("zeronomTurbo", turboOn ? "on" : "off"); } catch (e) {}
+    updateTurboBtn();
+  });
+  updateTurboBtn(); updateAutoBtn(); renderRecords(); updateDailyBtn();
+  setInterval(updateDailyBtn, 30000);
+  const rb = $("recordsBtn"), rp = $("recordsPanel");
+  if (rb && rp) rb.addEventListener("click", () => { rp.classList.toggle("show"); renderRecords(); });
+  const db = $("dailyBtn"); if (db) db.addEventListener("click", openWheel);
+  const ws = $("wheelSpinBtn"); if (ws) ws.addEventListener("click", spinWheel);
+  const wc = $("wheelClose"); if (wc) wc.addEventListener("click", () => $("wheelOverlay").classList.remove("show"));
+  const wo = $("wheelOverlay"); if (wo) wo.addEventListener("click", e => { if (e.target === wo && !wheelSpinning) wo.classList.remove("show"); });
+  const fb = $("fsBtn");
+  if (fb) {
+    if (!document.documentElement.requestFullscreen) fb.style.display = "none";
+    fb.addEventListener("click", () => {
+      try {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else { const p = document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => msg("Fullscreen is not available here.")); }
+      } catch (e) { msg("Fullscreen is not available here."); }
+    });
+  }
 })();
 </script>
 </body>
