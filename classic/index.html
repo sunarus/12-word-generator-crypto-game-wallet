@@ -326,7 +326,7 @@ const BY_ID = Object.fromEntries(SYMBOLS.map(s => [s.id, s]));
 const TOTAL_W = SYMBOLS.reduce((a, s) => a + s.w, 0);
 const BETS = [100, 200, 500, 1000, 2000, 5000, 10000];
 
-let balance = 1000000, betIdx = 2, grid = [], busy = false, auto = false, autoLeft = 0, soundOn = true;
+let balance = 1000000, betIdx = 2, grid = [], busy = false, auto = false, autoLeft = 0, autoTotal = 0, soundOn = true;
 let freeSpins = 0, fsTotal = 0;
 
 const $ = id => document.getElementById(id);
@@ -1102,7 +1102,7 @@ function wireShareButtons(ov, label, amount, bet) {
 function updateAutoBtn() {
   const b = $("autoBtn");
   if (b) { b.classList.toggle("on", auto); b.textContent = auto ? ("STOP " + autoLeft) : "AUTO"; }
-  document.querySelectorAll("[data-auto]").forEach(x => x.classList.toggle("on", auto));
+  document.querySelectorAll("[data-auto]").forEach(x => x.classList.toggle("on", auto && Number(x.dataset.auto) === autoTotal));
 }
 function stopAuto(fast) {
   auto = false; autoLeft = 0; updateAutoBtn();
@@ -1111,7 +1111,7 @@ function stopAuto(fast) {
 function startAuto(n) {
   if (auto) { stopAuto(true); return; }
   if (busy) return;
-  auto = true; autoLeft = n; updateAutoBtn(); mainLoop();
+  auto = true; autoLeft = n; autoTotal = n; updateAutoBtn(); mainLoop();
 }
 function updateTurboBtn() {
   const b = $("turboBtn");
