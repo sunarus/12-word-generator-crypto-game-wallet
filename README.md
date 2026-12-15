@@ -1,11 +1,28 @@
-# 12 Word & Private Generator Crypto Game Wallet
+# 🎮 Zeronom Games
 
-Game hafalan 12 kata + generator Ethereum private key wallet, satu file HTML mandiri.
+Free crypto game hub — play credits only, no real money. Just fun!
 
-- Generate 12 kata, hafalkan 20 detik, ketuk sesuai urutan
-- Simpan maks 10 daftar kata (localStorage browser)
-- Generate private key + alamat Ethereum, bisa disimpan maks 10 (localStorage)
+**Play now:** https://zeronom-game.netlify.app/
 
-Ini game saja — kata-katanya bukan seed phrase. Private key yang dibuat asli: siapa pun memegangnya menguasai wallet-nya, simpan offline.
+## Games
 
-Build by zeronom.
+| Game | Description |
+|---|---|
+| [12 Word Wallet Game](https://zeronom-game.netlify.app/) | Main hub — memorize 12 words in 20 seconds and tap them back in order. Game only, never for real wallets. |
+| [Scatter Pays](https://zeronom-game.netlify.app/pays/) | 6×5 scatter-pays slot, tumbles, multiplier orbs up to 500×, 15 free spins |
+| [Scatter Black](https://zeronom-game.netlify.app/black/) | Mahjong-style ways-to-win, gold symbols turn WILD, growing free-spin multiplier |
+| [Scatter Bom](https://zeronom-game.netlify.app/bom/) | Sweet-style scatter-pays, multiplier bombs, ANTE bet and buy free spins |
+| [Scatter Classic](https://zeronom-game.netlify.app/classic/) | Classic 5×3, 20 paylines, WILD and scatter free spins at 3× |
+| [Crypto Quiz](https://zeronom-game.netlify.app/quiz/) | 10 crypto questions per round, 20 seconds each |
+| [Memory Match](https://zeronom-game.netlify.app/memory/) | Flip and match crypto card pairs — easy, normal and hard |
+| [Coin Catcher](https://zeronom-game.netlify.app/catch/) | Catch coins, gems and golden stars, dodge bombs — reach 9,000 points! |
+
+All scatter games start with 1,000,000 ZRO free play credits, with STOP and PAUSE buttons. No deposits, no withdrawals, no wallet connect.
+
+## Support
+
+Donations are voluntary gifts and do not buy credits or rewards:
+- Saweria: https://saweria.co/zeronom
+- EVM: `0xbb7ae3f19aafe374eecedec0d65611d445921826`
+
+build by zeronom
