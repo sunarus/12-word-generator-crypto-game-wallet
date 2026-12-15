@@ -67,6 +67,7 @@
   }
   .spin:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 #b95a00; }
   .spin:disabled { filter: grayscale(.55) brightness(.75); cursor: default; }
+  .spin.stopping { background: linear-gradient(180deg, #ff9a8a, #f0442e 55%, #c81e1e); color: #fff; }
   .side {
     flex: 1; border: 1px solid rgba(255,255,255,.22); cursor: pointer; border-radius: 999px; padding: 10px 6px;
     font-size: 13px; font-weight: 800; color: #fff; background: rgba(255,255,255,.1);
@@ -243,7 +244,22 @@ let freeSpins = 0, fsTotal = 0, fsPlayed = 0, globalMult = 0;
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString("en-US");
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Quick stop: pressing STOP fast-forwards the current spin to its result.
+// Pending sleeps resolve at once and new sleeps are near-instant while
+// quickStop is set; it resets at the start of every spin.
+let quickStop = false;
+const sleepers = new Set();
+const sleep = ms => new Promise(resolve => {
+  if (quickStop) { setTimeout(resolve, 10); return; }
+  const done = () => { sleepers.delete(done); resolve(); };
+  const timer = setTimeout(done, ms);
+  done.cancel = () => { clearTimeout(timer); done(); };
+  sleepers.add(done);
+});
+function setQuickStop() {
+  quickStop = true;
+  [...sleepers].forEach(d => d.cancel());
+}
 
 function randSymbol() {
   let r = Math.random() * TOTAL_W;
@@ -304,12 +320,15 @@ function rollOrb(inFree) {
 async function countWin(from, to) {
   const steps = 14;
   for (let i = 1; i <= steps; i++) {
+    if (quickStop) break;
     $("win").textContent = fmt(from + (to - from) * i / steps);
     await sleep(28);
   }
+  $("win").textContent = fmt(to);
 }
 
 async function playSpin(inFree) {
+  quickStop = false; // STOP fast-forwards one spin at a time
   const bet = BETS[betIdx];
   grid = newGrid();
   const scatters = grid.filter(id => id === "SCATTER").length;
@@ -428,18 +447,27 @@ async function spinOnce() {
 async function mainLoop() {
   if (busy) return;
   busy = true;
-  $("spinBtn").disabled = true;
+  quickStop = false;
+  $("spinBtn").textContent = "STOP";
+  $("spinBtn").classList.add("stopping");
   do { await spinOnce(); await sleep(auto ? 350 : 0); } while (auto);
   busy = false;
-  $("spinBtn").disabled = false;
+  quickStop = false;
+  $("spinBtn").textContent = "SPIN";
+  $("spinBtn").classList.remove("stopping");
 }
 
-$("spinBtn").addEventListener("click", () => { auto = false; $("autoBtn").classList.remove("on"); mainLoop(); });
+$("spinBtn").addEventListener("click", () => {
+  if (busy) { setQuickStop(); return; } // STOP: fast-forward the current spin
+  auto = false; $("autoBtn").classList.remove("on"); $("autoBtn").textContent = "AUTO";
+  mainLoop();
+});
 $("autoBtn").addEventListener("click", () => {
   auto = !auto;
   $("autoBtn").classList.toggle("on", auto);
   $("autoBtn").textContent = auto ? "STOP" : "AUTO";
   if (auto) mainLoop();
+  else if (busy) setQuickStop(); // STOP auto: cancel auto and fast-forward now
 });
 $("betMinus").addEventListener("click", () => { if (!busy && betIdx > 0) { betIdx--; updatePanel(); } });
 $("betPlus").addEventListener("click", () => { if (!busy && betIdx < BETS.length - 1) { betIdx++; updatePanel(); } });

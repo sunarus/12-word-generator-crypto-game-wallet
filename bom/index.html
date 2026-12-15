@@ -72,6 +72,7 @@
   }
   .spin:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 #7a0e55; }
   .spin:disabled { filter: grayscale(.55) brightness(.75); cursor: default; }
+  .spin.stopping { background: linear-gradient(180deg, #ff9a8a, #f0442e 55%, #c81e1e); color: #fff; }
   .side {
     flex: 1; border: 1px solid rgba(255,255,255,.25); cursor: pointer; border-radius: 999px; padding: 10px 6px;
     font-size: 13px; font-weight: 800; color: #fff; background: rgba(255,255,255,.12);
@@ -264,7 +265,22 @@ let depNetwork = "SOLANA", depAmount = 10000;
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString("en-US");
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Quick stop: pressing STOP fast-forwards the current spin to its result.
+// Pending sleeps resolve at once and new sleeps are near-instant while
+// quickStop is set; it resets at the start of every spin.
+let quickStop = false;
+const sleepers = new Set();
+const sleep = ms => new Promise(resolve => {
+  if (quickStop) { setTimeout(resolve, 10); return; }
+  const done = () => { sleepers.delete(done); resolve(); };
+  const timer = setTimeout(done, ms);
+  done.cancel = () => { clearTimeout(timer); done(); };
+  sleepers.add(done);
+});
+function setQuickStop() {
+  quickStop = true;
+  [...sleepers].forEach(d => d.cancel());
+}
 const baseBet = () => BETS[betIdx];
 const effBet = () => ante ? baseBet() * 1.25 : baseBet();
 const buyCost = () => effBet() * 100;
@@ -306,7 +322,8 @@ function updatePanel(winVal) {
   if (winVal !== undefined) $("win").textContent = fmt(winVal);
 }
 function setControls() {
-  $("spinBtn").disabled = busy;
+  $("spinBtn").textContent = busy ? "STOP" : "SPIN";
+  $("spinBtn").classList.toggle("stopping", busy);
   $("buyBtn").disabled = busy;
   $("depositBtn").disabled = busy;
   $("anteBtn").disabled = busy;
@@ -355,12 +372,15 @@ function rollBombs() {
 async function countWin(from, to) {
   const steps = 14;
   for (let i = 1; i <= steps; i++) {
+    if (quickStop) break;
     $("win").textContent = fmt(from + (to - from) * i / steps);
     await sleep(28);
   }
+  $("win").textContent = fmt(to);
 }
 
 async function playSpin(inFree) {
+  quickStop = false; // STOP fast-forwards one spin at a time
   const bet = baseBet();            // symbol payouts from the base bet
   grid = newGrid();
   const scatters = grid.filter(id => id === "SCATTER").length;
@@ -477,7 +497,7 @@ async function buyFreeSpins() {
     msg("Insufficient balance to buy free spins (" + fmt(cost) + " ZRO).");
     return;
   }
-  busy = true; setControls();
+  busy = true; quickStop = false; setControls();
   auto = false; $("autoBtn").classList.remove("on"); $("autoBtn").textContent = "AUTO";
   balance -= cost; updatePanel(0); msg("");
   // guaranteed landing of 4 scatters
@@ -496,17 +516,18 @@ async function buyFreeSpins() {
   freeSpins = 15;
   await runFreeSpins();
   updatePanel();
-  busy = false; setControls();
+  busy = false; quickStop = false; setControls();
 }
 
 async function mainLoop() {
   if (busy) return;
-  busy = true; setControls();
+  busy = true; quickStop = false; setControls();
   do { await spinOnce(); await sleep(auto ? 350 : 0); } while (auto);
-  busy = false; setControls();
+  busy = false; quickStop = false; setControls();
 }
 
 $("spinBtn").addEventListener("click", () => {
+  if (busy) { setQuickStop(); return; } // STOP: fast-forward the current spin
   auto = false; $("autoBtn").classList.remove("on"); $("autoBtn").textContent = "AUTO";
   mainLoop();
 });
@@ -515,6 +536,7 @@ $("autoBtn").addEventListener("click", () => {
   $("autoBtn").classList.toggle("on", auto);
   $("autoBtn").textContent = auto ? "STOP" : "AUTO";
   if (auto) mainLoop();
+  else if (busy) setQuickStop(); // STOP auto: cancel auto and fast-forward now
 });
 $("anteBtn").addEventListener("click", () => {
   if (busy) return;
