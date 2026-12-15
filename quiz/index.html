@@ -6,6 +6,10 @@
 <title>Zeronom Crypto Quiz</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body, button, a { touch-action: manipulation; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .wallet-addr { -webkit-user-select: text; user-select: text; }
+  .big-btn:disabled { opacity: .55; cursor: default; }
   body {
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #fff; min-height: 100vh;
     background: radial-gradient(1100px 650px at 50% -10%, #3b1d6e 0%, #1b1035 55%, #0d0820 100%);
@@ -274,6 +278,12 @@ var QUESTIONS = [
 var TOTAL_Q = 10, TIME_PER_Q = 20;
 var round = [], qIndex = 0, score = 0, streak = 0, bestStreak = 0, correctCount = 0;
 var timerId = null, timeLeft = 0, answered = false, lastTickSec = -1;
+var inQuiz = false;          /* true while a round is in progress */
+var nextLock = false;        /* blocks double-tap NEXT skipping questions */
+var startLock = false;       /* blocks double-tap START / PLAY AGAIN */
+var nextReadyAt = 0;         /* NEXT ignores taps for ~350ms after answering */
+var questionReadyAt = 0;     /* answers ignored ~250ms after a question appears */
+var timerLast = 0;           /* last timer tick timestamp (for background freeze) */
 var soundOn = true, audioCtx = null;
 
 function $(id) { return document.getElementById(id); }
@@ -333,6 +343,10 @@ function show(screenId) {
   });
 }
 function startGame() {
+  if (startLock) return;
+  startLock = true;
+  setTimeout(function () { startLock = false; }, 600);
+  inQuiz = true;
   round = shuffle(QUESTIONS).slice(0, TOTAL_Q);
   qIndex = 0; score = 0; streak = 0; bestStreak = 0; correctCount = 0;
   show("quizScreen");
@@ -340,6 +354,8 @@ function startGame() {
 }
 function showQuestion() {
   answered = false;
+  nextLock = false;
+  questionReadyAt = Date.now() + 250;
   var item = round[qIndex];
   $("qText").textContent = item.q;
   $("feedback").className = "feedback";
@@ -364,11 +380,12 @@ function startTimer() {
   timeLeft = TIME_PER_Q;
   lastTickSec = -1;
   drawTimer();
-  var last = Date.now();
+  timerLast = Date.now();
   timerId = setInterval(function () {
     var now = Date.now();
-    timeLeft -= (now - last) / 1000;
-    last = now;
+    if (document.hidden) { timerLast = now; return; }  /* paused in background */
+    timeLeft -= (now - timerLast) / 1000;
+    timerLast = now;
     if (timeLeft <= 0) {
       timeLeft = 0;
       drawTimer();
@@ -391,6 +408,7 @@ function stopTimer() {
 }
 function answer(isCorrect, btn, timedOut) {
   if (answered) return;
+  if (!timedOut && Date.now() < questionReadyAt) return;  /* stray double-tap */
   answered = true;
   stopTimer();
   var item = round[qIndex];
@@ -426,8 +444,17 @@ function answer(isCorrect, btn, timedOut) {
   var next = $("nextBtn");
   next.textContent = (qIndex === TOTAL_Q - 1) ? "SEE RESULTS 🏁" : "NEXT ➜";
   next.classList.remove("hidden");
+  nextReadyAt = Date.now() + 350;
+  next.disabled = true;
+  setTimeout(function () { next.disabled = false; }, 350);
 }
 function nextQuestion() {
+  if (nextLock) return;
+  if (Date.now() < nextReadyAt) return;
+  nextLock = true;
+  var next = $("nextBtn");
+  next.disabled = true;
+  next.classList.add("hidden");
   qIndex++;
   if (qIndex >= TOTAL_Q) endGame();
   else showQuestion();
@@ -440,6 +467,8 @@ function gradeFor(correct) {
   return "🐣 Crypto newbie — play again and learn as you go!";
 }
 function endGame() {
+  inQuiz = false;
+  nextLock = false;
   stopTimer();
   show("endScreen");
   sndFinish();
@@ -460,6 +489,20 @@ $("againBtn").addEventListener("click", startGame);
 $("nextBtn").addEventListener("click", nextQuestion);
 $("bestScore").textContent = getBest().toLocaleString("en-US");
 updatePanel();
+
+/* Leaving via footer nav mid-quiz needs confirmation (stray taps). */
+document.querySelectorAll(".nav a").forEach(function (link) {
+  link.addEventListener("click", function (e) {
+    if (inQuiz && !confirm("Leave the quiz? Your progress will be lost.")) {
+      e.preventDefault();
+    }
+  });
+});
+/* Countdown freezes while hidden; on return, restart the tick baseline
+   so background time is never subtracted. */
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) timerLast = Date.now();
+});
 
 /* ---------- Donate modal ---------- */
 (function () {
