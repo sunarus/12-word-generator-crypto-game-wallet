@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zeronom Scatter Black</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: radial-gradient(1200px 700px at 50% -10%, #3a2c10 0%, #171208 55%, #060504 100%);
+    color: #fff; min-height: 100vh; display: flex; justify-content: center; padding: 14px 10px 22px;
+  }
+  .wrap { width: 100%; max-width: 560px; }
+  h1 {
+    text-align: center; font-size: clamp(26px, 6.5vw, 40px); letter-spacing: 1px; line-height: 1.1;
+    background: linear-gradient(180deg, #fff3b0, #ffd700 45%, #b8860b 80%, #8a5a00);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,.7));
+  }
+  .sub { text-align: center; color: #d8c690; font-size: 13px; margin: 4px 0 12px; }
+  .banner {
+    min-height: 30px; text-align: center; font-weight: 700; font-size: 16px; color: #ffe98a;
+    text-shadow: 0 1px 4px rgba(0,0,0,.7); margin-bottom: 6px;
+  }
+  .board {
+    background: rgba(255,215,0,.05); border: 2px solid rgba(255,200,80,.55); border-radius: 16px;
+    padding: 10px; box-shadow: 0 10px 34px rgba(0,0,0,.65), inset 0 0 40px rgba(120,85,0,.28);
+  }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .cell {
+    aspect-ratio: 1 / 1.08; border-radius: 12px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; position: relative; overflow: hidden;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -6px 10px rgba(0,0,0,.32), 0 3px 6px rgba(0,0,0,.45);
+    user-select: none;
+  }
+  .cell .sym { font-size: clamp(24px, 7vw, 38px); line-height: 1; font-weight: 800; text-shadow: 0 2px 3px rgba(0,0,0,.5); }
+  .cell .lbl { font-size: clamp(8px, 2.2vw, 11px); font-weight: 700; letter-spacing: .6px; opacity: .94; margin-top: 2px; }
+  .cell.drop { animation: drop .38s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes drop { from { transform: translateY(-46px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .cell.win { outline: 3px solid #ffe14d; outline-offset: -3px; animation: pulse .42s ease-in-out infinite alternate; z-index: 2; }
+  @keyframes pulse { from { transform: scale(1); filter: brightness(1); } to { transform: scale(1.09); filter: brightness(1.35); } }
+  .cell.explode { animation: explode .3s ease-in both; }
+  @keyframes explode { to { transform: scale(1.5) rotate(10deg); opacity: 0; } }
+  .cell.gold { outline: 3px solid #ffd700; outline-offset: -3px; box-shadow: 0 0 12px 2px rgba(255,215,0,.65), inset 0 0 14px rgba(255,215,0,.55), inset 0 2px 0 rgba(255,255,255,.5); }
+  .cell.gold::after {
+    content: "\2728"; position: absolute; right: 2px; top: 1px; font-size: 12px; z-index: 3;
+    text-shadow: 0 1px 2px rgba(0,0,0,.6);
+  }
+  .cell.wild { outline: 3px solid #fff3b0; outline-offset: -3px; box-shadow: 0 0 16px 4px rgba(255,215,0,.8), inset 0 2px 0 rgba(255,255,255,.6); }
+  .cell.flip { animation: flip .45s ease-in-out both; z-index: 3; }
+  @keyframes flip { 0% { transform: rotateY(0) scale(1); } 50% { transform: rotateY(90deg) scale(1.12); filter: brightness(1.8); } 100% { transform: rotateY(0) scale(1); } }
+  .cell.scatter { outline: 3px solid #ffd700; outline-offset: -3px; box-shadow: 0 0 18px 5px rgba(255,215,0,.85), inset 0 0 18px rgba(0,0,0,.9); }
+  .cell.scatter .sym { filter: drop-shadow(0 0 6px rgba(255,215,0,.9)); }
+  .cell.scatter .lbl { color: #ffd700; }
+  .panel { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 8px; margin-top: 12px; }
+  .stat { background: rgba(0,0,0,.45); border: 1px solid rgba(255,215,0,.22); border-radius: 12px; padding: 7px 6px; text-align: center; }
+  .stat .k { font-size: 10px; letter-spacing: 1.4px; color: #c9b478; font-weight: 700; }
+  .stat .v { font-size: clamp(15px, 4.2vw, 20px); font-weight: 800; color: #ffe98a; }
+  .betrow { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .betbtn {
+    width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer; font-size: 18px; font-weight: 900;
+    background: linear-gradient(180deg, #ffd700, #b8860b); color: #2a1c00; box-shadow: 0 3px 0 #6e4d00;
+  }
+  .betbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #6e4d00; }
+  .controls { display: flex; gap: 8px; margin-top: 12px; align-items: stretch; }
+  .spin {
+    flex: 1.6; border: none; cursor: pointer; border-radius: 999px; padding: 15px 10px;
+    font-size: clamp(18px, 5vw, 23px); font-weight: 900; letter-spacing: 1px; color: #2a1c00;
+    background: linear-gradient(180deg, #fff3b0, #ffd700 55%, #e09a00);
+    box-shadow: 0 5px 0 #8a5a00, 0 10px 22px rgba(0,0,0,.55);
+  }
+  .spin:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 #8a5a00; }
+  .spin:disabled { filter: grayscale(.55) brightness(.75); cursor: default; }
+  .side {
+    flex: 1; border: 1px solid rgba(255,215,0,.3); cursor: pointer; border-radius: 999px; padding: 10px 6px;
+    font-size: 13px; font-weight: 800; color: #ffe98a; background: rgba(255,215,0,.08);
+  }
+  .side.on { background: linear-gradient(180deg, #37d67a, #149a4c); border-color: transparent; color: #fff; }
+  .icon { flex: 0 0 48px; font-size: 18px; }
+  .msg { text-align: center; min-height: 24px; margin-top: 10px; font-weight: 700; color: #aef3c1; font-size: 15px; }
+  .foot { text-align: center; color: #9a8657; font-size: 11.5px; margin-top: 8px; line-height: 1.55; }
+  .game-nav { text-align: center; margin-top: 16px; }
+  .game-nav .menu-btn { display: inline-block; padding: 9px 26px; border-radius: 999px; border: 1.5px solid rgba(255,233,138,.85); background: rgba(0,0,0,.38); color: #ffe98a; font-weight: 900; font-size: 14px; letter-spacing: 1.5px; text-decoration: none; box-shadow: 0 4px 14px rgba(0,0,0,.35); transition: filter .15s ease, transform .15s ease; }
+  .game-nav .menu-btn:hover { filter: brightness(1.18); transform: translateY(-1px); }
+  .game-nav .other { margin-top: 10px; font-size: 12.5px; color: #9a8657; }
+  .game-nav .other a { color: #9a8657; text-decoration: none; }
+  .game-nav .other a:hover { text-decoration: underline; color: #ffe98a; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(4,3,1,.85); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+  }
+  .overlay.show { display: flex; }
+  .card { background: #1c1608; border: 2px solid rgba(255,200,80,.55); border-radius: 16px; max-width: 440px; width: 100%; padding: 18px; max-height: 88vh; overflow: auto; }
+  .card h2 { text-align: center; color: #ffe98a; margin-bottom: 10px; font-size: 20px; }
+  .card table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .card td, .card th { padding: 5px 6px; border-bottom: 1px solid rgba(255,215,0,.14); text-align: center; }
+  .card p { font-size: 13px; color: #e3d5ae; line-height: 1.6; margin-top: 10px; }
+  .close { width: 100%; margin-top: 14px; padding: 11px; border: none; border-radius: 999px; font-weight: 900; cursor: pointer;
+    background: linear-gradient(180deg, #fff3b0, #ffd700); color: #2a1c00; font-size: 15px; }
+  .bigwin { animation: bigwin .5s ease-in-out infinite alternate; }
+  .deposit { font-size: 15px; letter-spacing: 1px; padding: 12px 6px;
+    background: linear-gradient(180deg, rgba(255,215,0,.28), rgba(255,215,0,.1)); }
+  .dep-note { text-align: center; }
+  .dep-label { text-align: center; font-size: 11px; letter-spacing: 1.4px; color: #c9b478; font-weight: 700; margin-top: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+  .chip { border: 1px solid rgba(255,215,0,.45); background: rgba(255,215,0,.07); color: #ffe98a;
+    border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .chip.sel { background: linear-gradient(180deg, #fff3b0, #ffd700); color: #2a1c00; border-color: transparent; }
+  @keyframes bigwin { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+  .donate-btn { font-size: 13px; font-weight: 900; letter-spacing: .6px; padding: 10px 4px; }
+  .don-note { text-align: center; }
+  .saweria-link { display: block; text-align: center; text-decoration: none; margin-top: 14px; padding: 13px;
+    border-radius: 999px; font-weight: 900; font-size: 15px; color: #fff;
+    background: linear-gradient(180deg, #12c2b8, #078080); box-shadow: 0 4px 0 #045c5c; }
+  .saweria-link:active { transform: translateY(2px); box-shadow: 0 2px 0 #045c5c; }
+  .wallet-label { text-align: center; font-size: 11px; letter-spacing: 1.4px; font-weight: 700; opacity: .85; margin: 18px 0 8px; }
+  .wallet-addr { font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; text-align: center;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.18); border-radius: 10px; padding: 10px; font-size: 13px; line-height: 1.5; }
+  .copy-btn { background: rgba(255,255,255,.1); color: #fff; border: 1.5px solid rgba(255,255,255,.45); }
+  .donate-btn { background: linear-gradient(180deg, #3a2c07, #171106); border-color: rgba(255,215,0,.65); color: #ffe98a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ZERONOM<br>SCATTER BLACK</h1>
+  <div class="sub">Matching symbols on consecutive reels from the left = win &bull; 3+ SCATTER BLACK = 10 FREE SPINS</div>
+  <div class="banner" id="banner"></div>
+  <div class="board"><div class="grid" id="grid"></div></div>
+
+  <div class="panel">
+    <div class="stat"><div class="k">BALANCE ZRO</div><div class="v" id="balance">0</div></div>
+    <div class="stat"><div class="k">BET ZRO</div>
+      <div class="betrow">
+        <button class="betbtn" id="betMinus" aria-label="Decrease bet">&minus;</button>
+        <div class="v" id="bet">0</div>
+        <button class="betbtn" id="betPlus" aria-label="Increase bet">+</button>
+      </div>
+    </div>
+    <div class="stat"><div class="k">WIN ZRO</div><div class="v" id="win">0</div></div>
+  </div>
+
+  <div class="controls">
+    <button class="side" id="autoBtn">AUTO</button>
+    <button class="spin" id="spinBtn">SPIN</button>
+    <button class="side icon" id="infoBtn" aria-label="Info">&#9432;</button>
+    <button class="side icon" id="soundBtn" aria-label="Sound">&#128266;</button>
+  </div>
+  <div class="controls">
+    <button class="side deposit" id="depositBtn">DEPOSIT</button>
+    <button class="side donate-btn" id="donateBtn">DONATE</button>
+  </div>
+  <div class="msg" id="msg"></div>
+  <nav class="game-nav">
+    <a class="menu-btn" href="../">&#127968; MENU</a>
+    <div class="other">Other games: <a href="../pays/">Scatter Pays</a> &middot; <a href="../bom/">Scatter Bom</a> &middot; <a href="../classic/">Scatter Classic</a> &middot; <a href="https://zeronom-game.netlify.app/">12 Word Wallet Game</a></div>
+  </nav>
+  <div class="foot">
+    Fun game only &mdash; play credits, not real money and cannot be cashed out.<br>
+    build by zeronom
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="card">
+    <h2>Paytable</h2>
+    <table id="payTable"></table>
+    <p>The numbers in the table are multiples of the total bet for 3 / 4 / 5 consecutive reels starting from the leftmost reel, before being multiplied by the number of <b>ways</b> (the product of how many of that symbol appear on each matching reel) and divided by 20. <b>WILD</b> substitutes for all regular symbols.</p>
+    <p><b>Gold-framed symbols</b> that are part of a win do not explode &mdash; they turn into a <b>WILD</b> in place for the next tumble.</p>
+    <p><b>Tumble multiplier:</b> in regular spins it goes &times;1, &times;2, &times;3, then &times;5 in sequence. During free spins the multiplier starts at &times;1 and increases by +1 on every winning tumble, and does not reset until the free spins end.</p>
+    <p><b>SCATTER BLACK &#127761;</b> can land anywhere: 3 = 2&times; bet + 10 free spins, 4 = 5&times;, 5 = 25&times;. During free spins, 3+ scatters add 5 more free spins.</p>
+    <p>Winning symbols explode and new symbols drop in from above (tumble), continuing as long as there are wins.</p>
+    <button class="close" id="closeBtn">CLOSE</button>
+  </div>
+</div>
+
+<div class="overlay" id="depositOverlay">
+  <div class="card">
+    <h2>DEPOSIT ZRO</h2>
+    <p class="dep-note">Play coin &mdash; free, cannot be cashed out for real money.</p>
+    <div class="dep-label">NETWORK</div>
+    <div class="chips" id="netChips">
+      <button class="chip sel" data-net="SOLANA">SOLANA</button>
+      <button class="chip" data-net="BASE">BASE</button>
+      <button class="chip" data-net="BSC">BSC</button>
+    </div>
+    <div class="dep-label">AMOUNT</div>
+    <div class="chips" id="amtChips">
+      <button class="chip" data-amt="1">1 ZRO</button>
+      <button class="chip" data-amt="10">10 ZRO</button>
+      <button class="chip" data-amt="100">100 ZRO</button>
+      <button class="chip" data-amt="1000">1,000 ZRO</button>
+      <button class="chip sel" data-amt="10000">10,000 ZRO</button>
+      <button class="chip" data-amt="100000">100,000 ZRO</button>
+    </div>
+    <button class="close" id="depositConfirm">DEPOSIT NOW</button>
+    <button class="close" id="depositClose" style="background:rgba(255,215,0,.12);color:#ffe98a;border:1px solid rgba(255,215,0,.4)">CLOSE</button>
+  </div>
+</div>
+
+<div class="overlay" id="donateOverlay">
+  <div class="card">
+    <h2>DONATE</h2>
+    <p class="don-note">Donations are voluntary gifts to support zeronom. They do not buy credits and give no rewards.</p>
+    <a class="saweria-link" href="https://saweria.co/zeronom" target="_blank" rel="noopener">Donate via Saweria</a>
+    <div class="wallet-label">EVM wallet (ETH / Base / BSC)</div>
+    <div class="wallet-addr" id="donateAddr">0xbb7ae3f19aafe374eecedec0d65611d445921826</div>
+    <button class="close copy-btn" id="donateCopy">COPY ADDRESS</button>
+    <button class="close" id="donateClose">CLOSE</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const COLS = 5, ROWS = 4, CELLS = COLS * ROWS;
+const SCATTER_P = 0.022;   // scatter chance per cell -> free spins roughly every 80-150 spins
+const GOLD_P = 0.12;       // gold frame chance on regular symbols
+const SYMBOLS = [
+  { id:"BTC",  sym:"\u20BF",       label:"BTC",  w:5,  pay:[1.5, 5, 25],   bg:"linear-gradient(160deg,#ffb52e,#f7931a 60%,#c96a00)" },
+  { id:"ETH",  sym:"\u039E",       label:"ETH",  w:8,  pay:[0.8, 2.5, 10], bg:"linear-gradient(160deg,#9db4ff,#627eea 60%,#3d55b8)" },
+  { id:"SOL",  sym:"\u25CE",       label:"SOL",  w:10, pay:[0.6, 2, 8],    bg:"linear-gradient(160deg,#5ff2c8,#14b8a6 60%,#0b7a6e)" },
+  { id:"DOGE", sym:"\u00D0",       label:"DOGE", w:12, pay:[0.5, 1.5, 6],  bg:"linear-gradient(160deg,#f2d38a,#c2a633 60%,#8f7414)" },
+  { id:"XRP",  sym:"\u2715",       label:"XRP",  w:14, pay:[0.4, 1.2, 5],  bg:"linear-gradient(160deg,#c9d4e3,#7d8ca3 60%,#4d5a70)" },
+  { id:"ADA",  sym:"\u20B3",       label:"ADA",  w:15, pay:[0.3, 1, 4],    bg:"linear-gradient(160deg,#6ea8ff,#2f6fe4 60%,#17479e)" },
+  { id:"GEM",  sym:"\uD83D\uDC8E", label:"GEM",  w:17, pay:[0.25, 0.8, 3], bg:"linear-gradient(160deg,#7ef0ff,#22b8e6 60%,#0d7ea8)" },
+  { id:"STAR", sym:"\u2B50",       label:"STAR", w:19, pay:[0.2, 0.6, 2.5],bg:"linear-gradient(160deg,#ffe066,#f5b301 60%,#b97e00)" }
+];
+const SPECIAL = {
+  WILD:    { sym:"\uD83C\uDCCF", label:"WILD",    bg:"linear-gradient(160deg,#fff3b0,#ffd700 45%,#ff8a1c 80%,#c2185b)" },
+  SCATTER: { sym:"\uD83C\uDF11", label:"SCATTER", bg:"radial-gradient(circle at 50% 38%, #3d3d3d, #101010 62%, #000)" }
+};
+const BY_ID = Object.fromEntries(SYMBOLS.map(s => [s.id, s]));
+const TOTAL_W = SYMBOLS.reduce((a, s) => a + s.w, 0);
+const BETS = [100, 200, 500, 1000, 2000, 5000, 10000];
+const BASE_MULT = [1, 2, 3, 5];
+
+let balance = 1000000, betIdx = 2, grid = [], busy = false, auto = false, soundOn = true;
+let freeSpins = 0, fsTotal = 0, fsPlayed = 0, fsMult = 1;
+
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString("en-US");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function randCell() {
+  if (Math.random() < SCATTER_P) return { id: "SCATTER", gold: false };
+  let r = Math.random() * TOTAL_W;
+  for (const s of SYMBOLS) {
+    r -= s.w;
+    if (r < 0) return { id: s.id, gold: Math.random() < GOLD_P };
+  }
+  return { id: "STAR", gold: Math.random() < GOLD_P };
+}
+function newGrid() { return Array.from({ length: CELLS }, randCell); }
+
+function render(winSet, explodeSet, flipSet) {
+  const g = $("grid"); g.innerHTML = "";
+  grid.forEach((cell, i) => {
+    const s = BY_ID[cell.id] || SPECIAL[cell.id];
+    const d = document.createElement("div");
+    d.className = "cell drop"
+      + (cell.gold ? " gold" : "")
+      + (cell.id === "WILD" ? " wild" : "")
+      + (cell.id === "SCATTER" ? " scatter" : "")
+      + (winSet && winSet.has(i) ? " win" : "")
+      + (explodeSet && explodeSet.has(i) ? " explode" : "")
+      + (flipSet && flipSet.has(i) ? " flip" : "");
+    d.style.background = s.bg;
+    d.style.animationDelay = ((i % COLS) * 40) + "ms";
+    d.innerHTML = '<div class="sym">' + s.sym + '</div><div class="lbl">' + s.label + "</div>";
+    g.appendChild(d);
+  });
+}
+
+function updatePanel(winVal) {
+  $("balance").textContent = fmt(balance);
+  $("bet").textContent = fmt(BETS[betIdx]);
+  if (winVal !== undefined) $("win").textContent = fmt(winVal);
+}
+function banner(t) { $("banner").textContent = t || ""; }
+function msg(t) { $("msg").textContent = t || ""; }
+function fsBanner() {
+  banner("FREE SPIN " + fsPlayed + " \u2022 " + freeSpins + " left \u2022 global multiplier \u00D7" + fsMult);
+}
+
+let audioCtx = null;
+function beep(freq, dur, type, vol) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.06, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* sound is optional */ }
+}
+const sSpin = () => { beep(440, .12, "triangle"); setTimeout(() => beep(660, .12, "triangle"), 90); };
+const sWin  = () => { [587, 880, 1174].forEach((f, i) => setTimeout(() => beep(f, .16, "sine", .07), i * 95)); };
+const sScatter = () => { [392, 523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, .24, "triangle", .08), i * 140)); };
+const sFlip = () => beep(1568, .18, "sine", .07);
+
+async function countWin(from, to) {
+  const steps = 14;
+  for (let i = 1; i <= steps; i++) {
+    $("win").textContent = fmt(from + (to - from) * i / steps);
+    await sleep(28);
+  }
+}
+
+// Ways-to-win evaluation: a symbol pays when it appears on consecutive reels starting from reel 1.
+// WILD substitutes for all regular symbols.
+function evaluate(bet) {
+  const winners = new Set();
+  let roundWin = 0;
+  for (const s of SYMBOLS) {
+    const counts = [];
+    for (let c = 0; c < COLS; c++) {
+      let n = 0;
+      for (let r = 0; r < ROWS; r++) {
+        const id = grid[r * COLS + c].id;
+        if (id === s.id || id === "WILD") n++;
+      }
+      counts.push(n);
+    }
+    let matched = 0;
+    while (matched < COLS && counts[matched] > 0) matched++;
+    if (matched >= 3) {
+      let ways = 1;
+      for (let c = 0; c < matched; c++) ways *= counts[c];
+      roundWin += s.pay[matched - 3] * ways * (bet / 20);
+      for (let c = 0; c < matched; c++) {
+        for (let r = 0; r < ROWS; r++) {
+          const i = r * COLS + c;
+          if (grid[i].id === s.id || grid[i].id === "WILD") winners.add(i);
+        }
+      }
+    }
+  }
+  return { winners, roundWin };
+}
+
+async function playSpin(inFree) {
+  const bet = BETS[betIdx];
+  grid = newGrid();
+  const scatters = grid.filter(c => c.id === "SCATTER").length;
+  render(null, null, null);
+  sSpin();
+  if (scatters >= 2) setTimeout(sScatter, 350);
+  await sleep(540);
+
+  let spinWin = 0, shownWin = 0, round = 0;
+  while (true) {
+    const { winners, roundWin } = evaluate(bet);
+    if (!winners.size) break;
+    const mult = inFree ? fsMult : BASE_MULT[Math.min(round, BASE_MULT.length - 1)];
+    const paid = roundWin * mult;
+    spinWin += paid;
+    render(winners, null, null);
+    sWin();
+    if (mult > 1) msg("Tumble win \u00D7" + mult + " multiplier!");
+    await countWin(shownWin, spinWin); shownWin = spinWin;
+    await sleep(540);
+
+    // winning gold symbols turn into WILD, the rest explode
+    const explode = new Set(), flip = new Set();
+    winners.forEach(i => {
+      if (grid[i].gold) { grid[i] = { id: "WILD", gold: false }; flip.add(i); }
+      else explode.add(i);
+    });
+    render(null, explode, flip);
+    if (flip.size) { sFlip(); msg("Gold symbol turned into a WILD!"); }
+    await sleep(360);
+
+    // tumble: surviving symbols drop down, gaps at the top are filled with new symbols
+    for (let c = 0; c < COLS; c++) {
+      const keep = [];
+      for (let r = ROWS - 1; r >= 0; r--) {
+        const i = r * COLS + c;
+        if (!explode.has(i)) keep.push(grid[i]);
+      }
+      while (keep.length < ROWS) keep.push(randCell());
+      for (let r = ROWS - 1, k = 0; r >= 0; r--, k++) grid[r * COLS + c] = keep[k];
+    }
+    render(null, null, null);
+    await sleep(480);
+
+    round++;
+    if (inFree) { fsMult++; fsBanner(); }
+  }
+
+  // scatter payout (no tumble multiplier)
+  if (scatters >= 3) {
+    const scatterPay = (scatters >= 5 ? 25 : scatters === 4 ? 5 : 2) * bet;
+    spinWin += scatterPay;
+    await countWin(shownWin, spinWin); shownWin = spinWin;
+  }
+
+  return { win: spinWin, scatters };
+}
+
+async function runFreeSpins() {
+  fsTotal = 0; fsPlayed = 0; fsMult = 1;
+  banner("\uD83C\uDF11 SCATTER BLACK! FREE SPINS START \uD83C\uDF11");
+  sScatter();
+  await sleep(1200);
+  while (freeSpins > 0) {
+    freeSpins--; fsPlayed++;
+    fsBanner();
+    updatePanel(0);
+    const res = await playSpin(true);
+    fsTotal += res.win;
+    balance += res.win;
+    updatePanel(res.win);
+    if (res.scatters >= 3) {
+      freeSpins += 5;
+      msg("Retrigger! +5 free spins");
+      sScatter();
+      fsBanner();
+      await sleep(850);
+    }
+    await sleep(420);
+  }
+  banner("");
+  msg("Total free spins win: " + fmt(fsTotal) + " ZRO!");
+  if (fsTotal >= BETS[betIdx] * 50) { $("win").classList.add("bigwin"); sScatter(); }
+  await sleep(900);
+  $("win").classList.remove("bigwin");
+}
+
+async function spinOnce() {
+  const bet = BETS[betIdx];
+  if (balance < bet) {
+    msg("Insufficient balance. 1,000,000 ZRO added \u2014 good luck!");
+    balance += 1000000; updatePanel();
+    await sleep(700);
+  }
+  balance -= bet; updatePanel(0); msg("");
+  const res = await playSpin(false);
+  balance += res.win; updatePanel(res.win);
+  if (res.win > 0) msg("You won " + fmt(res.win) + " ZRO!");
+  if (res.scatters >= 3) {
+    freeSpins = 10;
+    await runFreeSpins();
+  }
+  updatePanel();
+}
+
+async function mainLoop() {
+  if (busy) return;
+  busy = true;
+  $("spinBtn").disabled = true;
+  do { await spinOnce(); await sleep(auto ? 350 : 0); } while (auto);
+  busy = false;
+  $("spinBtn").disabled = false;
+}
+
+$("spinBtn").addEventListener("click", () => { auto = false; $("autoBtn").classList.remove("on"); $("autoBtn").textContent = "AUTO"; mainLoop(); });
+$("autoBtn").addEventListener("click", () => {
+  auto = !auto;
+  $("autoBtn").classList.toggle("on", auto);
+  $("autoBtn").textContent = auto ? "STOP" : "AUTO";
+  if (auto) mainLoop();
+});
+$("betMinus").addEventListener("click", () => { if (!busy && betIdx > 0) { betIdx--; updatePanel(); } });
+$("betPlus").addEventListener("click", () => { if (!busy && betIdx < BETS.length - 1) { betIdx++; updatePanel(); } });
+$("soundBtn").addEventListener("click", () => {
+  soundOn = !soundOn;
+  $("soundBtn").innerHTML = soundOn ? "&#128266;" : "&#128263;";
+});
+$("infoBtn").addEventListener("click", () => $("overlay").classList.add("show"));
+$("closeBtn").addEventListener("click", () => $("overlay").classList.remove("show"));
+$("overlay").addEventListener("click", e => { if (e.target === $("overlay")) $("overlay").classList.remove("show"); });
+
+// play coin deposit (free, no real transfer)
+let depAmount = 10000;
+function chipSelect(containerId, onPick) {
+  const chips = document.querySelectorAll("#" + containerId + " .chip");
+  chips.forEach(chip => chip.addEventListener("click", () => {
+    chips.forEach(c => c.classList.remove("sel"));
+    chip.classList.add("sel");
+    onPick(chip);
+  }));
+}
+chipSelect("netChips", () => {}); // network choice is display only
+chipSelect("amtChips", chip => { depAmount = parseInt(chip.dataset.amt, 10); });
+$("depositBtn").addEventListener("click", () => $("depositOverlay").classList.add("show"));
+$("depositClose").addEventListener("click", () => $("depositOverlay").classList.remove("show"));
+$("depositOverlay").addEventListener("click", e => { if (e.target === $("depositOverlay")) $("depositOverlay").classList.remove("show"); });
+$("depositConfirm").addEventListener("click", () => {
+  balance += depAmount;
+  updatePanel();
+  $("depositOverlay").classList.remove("show");
+  msg("Deposit of " + fmt(depAmount) + " ZRO successful (play coin)");
+  sWin();
+});
+
+// paytable
+$("payTable").innerHTML =
+  "<tr><th>Symbol</th><th>3 reels</th><th>4 reels</th><th>5 reels</th></tr>" +
+  SYMBOLS.map(s =>
+    "<tr><td>" + s.sym + " " + s.label + "</td><td>" + s.pay[0] + "&times;</td><td>" +
+    s.pay[1] + "&times;</td><td>" + s.pay[2] + "&times;</td></tr>").join("") +
+  "<tr><td>\uD83C\uDF11 SCATTER</td><td>2&times; + 10 FS</td><td>5&times; + 10 FS</td><td>25&times; + 10 FS</td></tr>";
+
+grid = newGrid();
+render(null, null, null);
+updatePanel(0);
+
+// donation modal (voluntary gifts only; no credits or rewards)
+(function () {
+  var ov = document.getElementById("donateOverlay");
+  document.getElementById("donateBtn").addEventListener("click", function () { ov.classList.add("show"); });
+  document.getElementById("donateClose").addEventListener("click", function () { ov.classList.remove("show"); });
+  ov.addEventListener("click", function (e) { if (e.target === ov) ov.classList.remove("show"); });
+  var copyBtn = document.getElementById("donateCopy");
+  copyBtn.addEventListener("click", function () {
+    var addr = document.getElementById("donateAddr").textContent.trim();
+    function done() {
+      copyBtn.textContent = "COPIED!";
+      setTimeout(function () { copyBtn.textContent = "COPY ADDRESS"; }, 1600);
+    }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = addr; ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(addr).then(done, fallback);
+    } else { fallback(); }
+  });
+})();
+</script>
+</body>
+</html>
