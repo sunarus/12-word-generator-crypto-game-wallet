@@ -360,7 +360,63 @@ function beep(freq, dur, type, vol) {
 const sSpin = () => { beep(520, .12, "triangle"); setTimeout(() => beep(760, .12, "triangle"), 90); };
 const sStop = () => beep(320, .09, "square", .045);
 const sWin  = () => { [660, 880, 1100].forEach((f, i) => setTimeout(() => beep(f, .16, "sine", .07), i * 95)); };
-const sScatter = () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, .22, "triangle", .08), i * 130)); };
+const sScatter = () => sFanfare();
+// --- Scatter signature sounds (synthesized, no audio files; respects mute) ---
+function tone(freq, dur, type, vol, delay, slideTo) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const t0 = audioCtx.currentTime + (delay || 0);
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.07, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  } catch (e) { /* sound is optional */ }
+}
+// Deep thud + rising chime each time a scatter lands; pitch climbs per scatter.
+const sScatterLand = (n) => {
+  const notes = [523, 659, 784, 1046, 1318, 1568, 2093];
+  tone(110, .28, "sine", .16, 0, 42);                       // dentuman
+  tone(notes[Math.min(n - 1, notes.length - 1)], .3, "triangle", .09, .02);
+  tone(notes[Math.min(n - 1, notes.length - 1)] * 2, .18, "sine", .04, .05);
+};
+// Tense anticipation once 2 scatters are in and more reels are still to come.
+const sAnticipation = () => {
+  tone(196, .85, "sawtooth", .028, 0, 784);                 // rising tension
+  tone(392, .85, "triangle", .035, 0, 1568);
+  [0, .28, .52].forEach((d, i) => tone(82, .16, "sine", .13, d, 48)); // heartbeat
+};
+// Free-spin fanfare.
+const sFanfare = () => {
+  tone(98, .4, "sine", .16, 0, 40);
+  [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, .34, "triangle", .09, i * .13));
+  [1046, 1318, 1568].forEach(f => tone(f, .55, "sine", .06, .68));
+};
+// Big-win jingle.
+const sBigWin = () => {
+  tone(98, .45, "sine", .16, 0, 40);
+  [784, 988, 1175, 1568, 1175, 1568, 2093].forEach((f, i) => tone(f, .3, "triangle", .09, i * .14));
+  [1568, 2093, 2637].forEach(f => tone(f, .7, "sine", .06, 1.0));
+};
+// Schedule landing thuds for the scatters on the initial grid (drop games),
+// in column order to match the drop animation; anticipation after the 2nd.
+function scatterLandingSounds(cells, colDelayMs) {
+  const sorted = cells.slice().sort((a, b) => (a % COLS) - (b % COLS) || a - b);
+  sorted.forEach((cell, k) => {
+    setTimeout(() => sScatterLand(k + 1), 140 + (cell % COLS) * colDelayMs + k * 110);
+  });
+  if (sorted.length >= 2) {
+    const second = sorted[1];
+    setTimeout(sAnticipation, 140 + (second % COLS) * colDelayMs + 110 + 160);
+  }
+}
+
 
 async function countWin(from, to) {
   const steps = 14;
@@ -394,6 +450,7 @@ async function animateReels(finalGrid) {
   sSpin();
   const stopAt = [520, 700, 880, 1060, 1240]; // reels stop one by one, ~180ms apart
   const stopped = [false, false, false, false, false];
+  let scattersLanded = 0, anticipationPlayed = false;
   let elapsed = 0, lastTick = performance.now();
   while (!stopped.every(Boolean)) {
     if (quickStop) break; // land all reels at once
@@ -405,7 +462,17 @@ async function animateReels(finalGrid) {
     const spinCols = new Set();
     const display = finalGrid.slice();
     for (let c = 0; c < COLS; c++) {
-      if (!stopped[c] && elapsed >= stopAt[c]) { stopped[c] = true; sStop(); }
+      if (!stopped[c] && elapsed >= stopAt[c]) {
+        stopped[c] = true; sStop();
+        // scatter landing thud(s) for this reel, pitch climbing per scatter
+        for (let r = 0; r < ROWS; r++) {
+          if (finalGrid[r * COLS + c] === "SCATTER") { scattersLanded++; sScatterLand(scattersLanded); }
+        }
+        // anticipation: 2+ scatters in while later reels still spin
+        if (scattersLanded >= 2 && !anticipationPlayed && !stopped.every(Boolean)) {
+          anticipationPlayed = true; sAnticipation();
+        }
+      }
       if (!stopped[c]) {
         spinCols.add(c);
         for (let r = 0; r < ROWS; r++) display[r * COLS + c] = randSymbol();
@@ -415,6 +482,13 @@ async function animateReels(finalGrid) {
     if (!stopped.every(Boolean)) await sleep(70);
   }
   render(finalGrid, null, null);
+  // quick-stop: reels landed at once, still play any unheard scatter thuds
+  const totalScatters = finalGrid.filter(id => id === "SCATTER").length;
+  while (scattersLanded < totalScatters) {
+    scattersLanded++;
+    const n = scattersLanded;
+    setTimeout(() => sScatterLand(n), (n - 1) * 140);
+  }
 }
 
 async function playSpin(inFree) {
@@ -489,7 +563,7 @@ async function runFreeSpins() {
   }
   banner("");
   msg("Total free spin win: " + fmt(fsTotal) + " ZRO!");
-  if (fsTotal >= BETS[betIdx] * 50) { $("win").classList.add("bigwin"); sScatter(); }
+  if (fsTotal >= BETS[betIdx] * 50) { $("win").classList.add("bigwin"); sBigWin(); }
   await sleep(900);
   $("win").classList.remove("bigwin");
 }
