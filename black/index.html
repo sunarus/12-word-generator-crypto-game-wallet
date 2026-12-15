@@ -78,6 +78,19 @@
     font-size: 13px; font-weight: 800; color: #ffe98a; background: rgba(255,215,0,.08);
   }
   .side.on { background: linear-gradient(180deg, #37d67a, #149a4c); border-color: transparent; color: #fff; }
+
+  .pause-btn { flex: 1.1; white-space: nowrap; padding: 10px 4px; }
+  .pause-btn:disabled { filter: grayscale(.6) brightness(.7); cursor: default; }
+  .board { position: relative; }
+  .paused-ind {
+    display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    z-index: 5; pointer-events: none; padding: 10px 26px; border-radius: 999px;
+    background: rgba(0,0,0,.68); border: 2px solid rgba(255,233,138,.85); color: #ffe98a;
+    font-size: clamp(18px, 5vw, 24px); font-weight: 900; letter-spacing: 2px;
+    text-shadow: 0 2px 6px rgba(0,0,0,.7); box-shadow: 0 8px 24px rgba(0,0,0,.55);
+  }
+  .paused-ind.show { display: block; }
+  body.paused .board *, body.paused .bigwin { animation-play-state: paused !important; }
   .icon { flex: 0 0 48px; font-size: 18px; }
   .msg { text-align: center; min-height: 24px; margin-top: 10px; font-weight: 700; color: #aef3c1; font-size: 15px; }
   .foot { text-align: center; color: #9a8657; font-size: 11.5px; margin-top: 8px; line-height: 1.55; }
@@ -127,7 +140,7 @@
   <h1>ZERONOM<br>SCATTER BLACK</h1>
   <div class="sub">Matching symbols on consecutive reels from the left = win &bull; 3+ SCATTER BLACK = 10 FREE SPINS</div>
   <div class="banner" id="banner"></div>
-  <div class="board"><div class="grid" id="grid"></div></div>
+  <div class="board"><div class="grid" id="grid"></div><div class="paused-ind" id="pausedInd">&#9208; PAUSED</div></div>
 
   <div class="panel">
     <div class="stat"><div class="k">BALANCE ZRO</div><div class="v" id="balance">0</div></div>
@@ -144,6 +157,7 @@
   <div class="controls">
     <button class="side" id="autoBtn">AUTO</button>
     <button class="spin" id="spinBtn">SPIN</button>
+    <button class="side pause-btn" id="pauseBtn" disabled>&#9208; PAUSE</button>
     <button class="side icon" id="infoBtn" aria-label="Info">&#9432;</button>
     <button class="side icon" id="soundBtn" aria-label="Sound">&#128266;</button>
   </div>
@@ -244,16 +258,56 @@ const fmt = n => Math.round(n).toLocaleString("en-US");
 // Pending sleeps resolve at once and new sleeps are near-instant while
 // quickStop is set; it resets at the start of every spin.
 let quickStop = false;
+// Pause: pressing PAUSE freezes the sequence mid-spin. Pending sleeps hold
+// their remaining time and resume exactly where they left off; the grid,
+// pending result and balances are untouched.
+let paused = false;
 const sleepers = new Set();
+let pauseWaiters = [];
+function waitWhilePaused() {
+  return paused ? new Promise(r => pauseWaiters.push(r)) : Promise.resolve();
+}
 const sleep = ms => new Promise(resolve => {
   if (quickStop) { setTimeout(resolve, 10); return; }
+  let remaining = ms, started = 0, timer = null;
   const done = () => { sleepers.delete(done); resolve(); };
-  const timer = setTimeout(done, ms);
-  done.cancel = () => { clearTimeout(timer); done(); };
+  const arm = () => {
+    if (quickStop) { done(); return; }
+    if (paused) { waitWhilePaused().then(arm); return; }
+    started = Date.now();
+    timer = setTimeout(done, remaining);
+  };
+  done.cancel = () => { if (timer) clearTimeout(timer); timer = null; done(); };
+  done.hold = () => {
+    if (timer) {
+      clearTimeout(timer); timer = null;
+      remaining = Math.max(0, remaining - (Date.now() - started));
+      waitWhilePaused().then(arm);
+    }
+  };
   sleepers.add(done);
+  arm();
 });
+function setPaused(v) {
+  paused = v;
+  if (paused) [...sleepers].forEach(d => d.hold());
+  else { const w = pauseWaiters; pauseWaiters = []; w.forEach(r => r()); }
+  updatePauseUI();
+}
+function updatePauseUI() {
+  const btn = $("pauseBtn");
+  if (btn) {
+    btn.disabled = !busy;
+    btn.innerHTML = paused ? "&#9654; RESUME" : "&#9208; PAUSE";
+    btn.classList.toggle("on", paused);
+  }
+  const ind = $("pausedInd");
+  if (ind) ind.classList.toggle("show", paused);
+  document.body.classList.toggle("paused", paused);
+}
 function setQuickStop() {
   quickStop = true;
+  if (paused) setPaused(false); // STOP while paused: unpause first, never deadlock
   [...sleepers].forEach(d => d.cancel());
 }
 
@@ -469,15 +523,21 @@ async function mainLoop() {
   if (busy) return;
   busy = true;
   quickStop = false;
+  setPaused(false);
   $("spinBtn").textContent = "STOP";
   $("spinBtn").classList.add("stopping");
   do { await spinOnce(); await sleep(auto ? 350 : 0); } while (auto);
   busy = false;
   quickStop = false;
+  setPaused(false);
   $("spinBtn").textContent = "SPIN";
   $("spinBtn").classList.remove("stopping");
 }
 
+$("pauseBtn").addEventListener("click", () => {
+  if (!busy) return; // PAUSE only works while a sequence is running
+  setPaused(!paused);
+});
 $("spinBtn").addEventListener("click", () => {
   if (busy) { setQuickStop(); return; } // STOP: fast-forward the current spin
   auto = false; $("autoBtn").classList.remove("on"); $("autoBtn").textContent = "AUTO";
