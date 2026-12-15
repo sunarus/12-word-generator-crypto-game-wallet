@@ -201,6 +201,7 @@
     <button class="spin" id="spinBtn">SPIN</button>
     <button class="side pause-btn" id="pauseBtn" disabled>&#9208; PAUSE</button>
     <button class="side icon" id="infoBtn" aria-label="Info">&#9432;</button>
+    <button class="side icon" id="musicBtn" aria-label="Music">&#127925;</button>
     <button class="side icon" id="soundBtn" aria-label="Sound">&#128266;</button>
   </div>
   <div class="msg" id="msg"></div>
@@ -432,6 +433,111 @@ const sBigWin = () => {
   [784, 988, 1175, 1568, 1175, 1568, 2093].forEach((f, i) => tone(f, .3, "triangle", .09, i * .14));
   [1568, 2093, 2637].forEach(f => tone(f, .7, "sine", .06, 1.0));
 };
+
+// --- Background music: original WebAudio synthesis, no audio files ---
+// Starts on first user interaction (autoplay policy); separate MUSIC mute.
+let musicOn = true;
+try { musicOn = sessionStorage.getItem("zeronomMusic") !== "off"; } catch (e) {}
+let musicFast = false, musicStarted = false, musicStep = 0, musicNextT = 0, musicTimer = null, musicGain = null;
+function musicCtx() {
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  if (!musicGain) { musicGain = audioCtx.createGain(); musicGain.gain.value = 0.3; musicGain.connect(audioCtx.destination); }
+  return audioCtx;
+}
+function mPluck(freq, t, amp, decay, harm) {
+  const ctx = audioCtx;
+  [[1, 1, 1], [2, 0.45, 1.8], [3, 0.22, 2.6]].forEach(([m, a, d]) => {
+    if (m > 1 && !harm) return;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine"; o.frequency.value = freq * m;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(amp * a, 0.0002), t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 3.2 / (decay * d));
+    o.connect(g).connect(musicGain);
+    o.start(t); o.stop(t + 3.4 / (decay * d));
+  });
+}
+function mDrum(t, amp) {
+  const ctx = audioCtx, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = "sine";
+  o.frequency.setValueAtTime(195, t);
+  o.frequency.exponentialRampToValueAtTime(55, t + 0.22);
+  g.gain.setValueAtTime(amp, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+  o.connect(g).connect(musicGain);
+  o.start(t); o.stop(t + 0.36);
+}
+function mGong(t, amp, freqs) {
+  const ctx = audioCtx;
+  freqs.forEach(f => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(amp / freqs.length, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+    o.connect(g).connect(musicGain);
+    o.start(t); o.stop(t + 2.3);
+  });
+}
+function mWood(t, amp) {
+  const ctx = audioCtx, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = "sine"; o.frequency.value = 880;
+  g.gain.setValueAtTime(amp, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+  o.connect(g).connect(musicGain);
+  o.start(t); o.stop(t + 0.09);
+}
+
+// Festive Chinese pentatonic (G A B D E): pipa-style plucked melody with
+// tremolo echo, low drum, guzheng glissando, coin sparkle and gong.
+const MUSIC_SCALE = [392.0, 440.0, 493.88, 587.33, 659.25, 783.99, 880.0, 987.77, 1174.66];
+const MUSIC_MELODY = [4,5,6,5,4,3,4,5,4,3,2,3,4,4,5,6,8,7,6,5,6,5,4,3,4,5,4,3,2,1,2,3];
+function musicScheduleStep(i, t, stepDur) {
+  const f = MUSIC_SCALE[MUSIC_MELODY[i]];
+  mPluck(f, t, 0.085, 5.0, true);
+  mPluck(f, t + stepDur * 0.25, 0.035, 5.0, false);       // pipa tremolo echo
+  mDrum(t, i % 2 === 0 ? 0.10 : 0.04);
+  if (musicFast && i % 2 === 1) mWood(t + stepDur * 0.5, 0.03); // extra percussion in free spins
+  if (i % 8 === 0) {
+    mPluck(MUSIC_SCALE[0] / 2, t, 0.06, 2.5, true);       // bass pluck
+    for (let k = 0; k < 6; k++) mPluck(MUSIC_SCALE[k + 1], t + k * 0.06, 0.028, 6.0, false); // glissando
+  }
+  if (i % 8 === 7) {                                        // coin sparkle
+    mPluck(1567.98, t + stepDur * 0.5, 0.024, 9.0, false);
+    mPluck(2093.0, t + stepDur * 0.5 + 0.07, 0.024, 9.0, false);
+  }
+  if (i === 0) mGong(t, 0.055, [261.6, 392.4, 523.9, 698.5]);
+  if (i === 16) mGong(t, 0.045, [261.6, 392.4, 523.9, 698.5]);
+}
+
+function musicTick() {
+  if (!musicOn || !audioCtx) return;
+  const stepDur = musicFast ? 0.42 : 0.5;
+  while (musicNextT < audioCtx.currentTime + 0.35) {
+    if (musicNextT < audioCtx.currentTime) musicNextT = audioCtx.currentTime + 0.05;
+    musicScheduleStep(musicStep, musicNextT, stepDur);
+    musicStep = (musicStep + 1) % 32;
+    musicNextT += stepDur;
+  }
+}
+function musicStart() {
+  if (musicStarted || !musicOn) return;
+  try {
+    musicCtx();
+    musicStarted = true;
+    musicStep = 0;
+    musicNextT = audioCtx.currentTime + 0.08;
+    musicTimer = setInterval(musicTick, 90);
+    musicTick();
+  } catch (e) { /* music is optional */ }
+}
+function musicStop() {
+  musicStarted = false;
+  if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+}
+["pointerdown", "keydown", "touchstart"].forEach(ev =>
+  document.addEventListener(ev, () => musicStart(), { passive: true }));
 // --- Scatter lightning: bolt strikes the TOP of the scatter symbol ---
 const reducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 function boltLayer() {
@@ -622,6 +728,7 @@ async function playSpin(inFree) {
 async function runFreeSpins() {
   fsTotal = 0; fsPlayed = 0; globalMult = 0;
   banner("\uD83C\uDF1F FREE SPINS STARTED \uD83C\uDF1F");
+  musicFast = true;
   sScatter();
   await sleep(1100);
   while (freeSpins > 0) {
@@ -641,6 +748,7 @@ async function runFreeSpins() {
     }
     await sleep(420);
   }
+  musicFast = false;
   banner("");
   msg("Total free spins win " + fmt(fsTotal) + " ZRO!");
   if (fsTotal >= BETS[betIdx] * 50) { $("win").classList.add("bigwin"); sBigWin(); }
@@ -702,6 +810,13 @@ $("betPlus").addEventListener("click", () => { if (!busy && betIdx < BETS.length
 $("soundBtn").addEventListener("click", () => {
   soundOn = !soundOn;
   $("soundBtn").innerHTML = soundOn ? "&#128266;" : "&#128263;";
+});
+$("musicBtn").textContent = musicOn ? "\uD83C\uDFB5" : "\uD83D\uDD07";
+$("musicBtn").addEventListener("click", () => {
+  musicOn = !musicOn;
+  try { sessionStorage.setItem("zeronomMusic", musicOn ? "on" : "off"); } catch (e) {}
+  $("musicBtn").textContent = musicOn ? "\uD83C\uDFB5" : "\uD83D\uDD07";
+  if (musicOn) musicStart(); else musicStop();
 });
 $("infoBtn").addEventListener("click", () => $("overlay").classList.add("show"));
 $("closeBtn").addEventListener("click", () => $("overlay").classList.remove("show"));
